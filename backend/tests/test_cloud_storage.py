@@ -512,6 +512,7 @@ async def test_upload_limits_endpoint_and_production_local_guard(client, db_sess
         APP_ENV="production",
         STORAGE_BACKEND="local",
         ALLOW_LOCAL_STORAGE_IN_PRODUCTION=True,
+        AUTO_SEED_ON_STARTUP=False,
         UPLOAD_DIR=str(tmp_path),
     )
     with patch("app.main.get_settings", return_value=prod_local_allowed):

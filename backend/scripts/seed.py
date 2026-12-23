@@ -12,6 +12,7 @@ if str(_BACKEND_ROOT) not in sys.path:
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.db import AsyncSessionLocal
@@ -62,7 +63,7 @@ DEFAULT_REGIONS = [
 ]
 
 
-async def seed_all() -> None:
+async def seed_all(db_session: AsyncSession | None = None) -> None:
     if settings.is_production:
         raise RuntimeError(
             "Refusing to run demo seed (scripts/seed.py) when ENVIRONMENT/APP_ENV is production. "
@@ -80,7 +81,9 @@ async def seed_all() -> None:
     now = datetime.now(UTC)
     today = today_ist()
 
-    async with AsyncSessionLocal() as db:
+    owns_session = db_session is None
+    db = db_session or AsyncSessionLocal()
+    try:
         # 1. Departments
         for dept_id, name, active in (
             ("orthopaedics", "Orthopaedics", True),
@@ -326,7 +329,13 @@ async def seed_all() -> None:
             .on_conflict_do_nothing(index_elements=["key"])
         )
 
-        await db.commit()
+        if owns_session:
+            await db.commit()
+        else:
+            await db.flush()
+    finally:
+        if owns_session:
+            await db.close()
 
     print("Demo seed completed successfully.")
     print("Seeded accounts:")

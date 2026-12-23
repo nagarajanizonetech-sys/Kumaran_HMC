@@ -32,6 +32,7 @@ from app.api.v1.templates import router as templates_router
 from app.api.v1.visits import router as visits_router
 from app.api.v1.ws import router as ws_router
 from app.core.config import get_settings
+from app.core.db import engine
 from app.core.errors import error_response, register_exception_handlers
 from app.core.limiter import limiter
 from app.core.logging import request_id_ctx, setup_logging
@@ -60,7 +61,10 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         await ensure_seeded_on_startup(active_settings)
-        yield
+        try:
+            yield
+        finally:
+            await engine.dispose()
 
     app = FastAPI(
         title=active_settings.APP_NAME,
