@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Allow: /landing
+Allow: /about
+Allow: /services
+Allow: /contact
+
+Disallow: /reception
+Disallow: /reception/
+Disallow: /skin
+Disallow: /skin/
+Disallow: /ortho
+Disallow: /ortho/
+Disallow: /login
+
+Sitemap: http://localhost:3000/sitemap.xml

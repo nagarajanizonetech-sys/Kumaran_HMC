@@ -1,0 +1,1004 @@
+/* ============================================================
+   OrthoNova Landing — 3-D Animated Orthopaedic Design
+   ============================================================ */
+
+/* ── Variables ─────────────────────────────────────────────── */
+:root {
+  --ortho-navy:    #0A1628;
+  --ortho-blue:    #1E3A5F;
+  --ortho-teal:    #0EA5B0;
+  --ortho-teal2:   #06C8D5;
+  --ortho-gold:    #F0B429;
+  --ortho-light:   #E8F4F8;
+  --ortho-muted:   #8BAEC0;
+  --ortho-white:   #FFFFFF;
+  --ortho-card:    rgba(255,255,255,0.05);
+  --ortho-glass:   rgba(14,165,176,0.08);
+  --ortho-border:  rgba(14,165,176,0.18);
+  --font-sans:     'Inter', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* ── Reset ──────────────────────────────────────────────────── */
+.ortho-landing *,
+.ortho-landing *::before,
+.ortho-landing *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+.ortho-landing {
+  font-family: var(--font-sans);
+  background: var(--ortho-navy) !important;
+  color: var(--ortho-white) !important;
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ortho-landing button { cursor: pointer; border: none; background: none; font-family: inherit; }
+.ortho-landing a { color: inherit; text-decoration: none; }
+
+/* ── Container ──────────────────────────────────────────────── */
+.ortho-container {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────── */
+.ortho-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 28px;
+  background: linear-gradient(135deg, var(--ortho-teal), var(--ortho-teal2)) !important;
+  color: var(--ortho-navy) !important;
+  font-weight: 700;
+  font-size: 14px;
+  border-radius: 50px;
+  transition: transform 0.22s, box-shadow 0.22s, filter 0.22s;
+  box-shadow: 0 4px 24px rgba(14,165,176,0.35);
+  cursor: pointer;
+  border: none;
+  font-family: var(--font-sans);
+}
+.ortho-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(14,165,176,0.5);
+  filter: brightness(1.08);
+}
+.ortho-btn-full { width: 100%; justify-content: center; }
+
+.ortho-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 28px;
+  border: 1.5px solid var(--ortho-border) !important;
+  color: var(--ortho-white) !important;
+  font-weight: 600;
+  font-size: 14px;
+  border-radius: 50px;
+  background: transparent;
+  transition: border-color 0.2s, background 0.2s;
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+.ortho-btn-ghost:hover {
+  border-color: var(--ortho-teal) !important;
+  background: rgba(14,165,176,0.08);
+}
+
+/* ── Section base ────────────────────────────────────────────── */
+.ortho-section {
+  padding: 100px 0;
+  position: relative;
+}
+.ortho-section-header {
+  text-align: center;
+  margin-bottom: 64px;
+}
+.ortho-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: var(--ortho-teal);
+  margin-bottom: 14px;
+}
+.ortho-section-title {
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--ortho-white);
+  margin-bottom: 16px;
+}
+.ortho-section-sub {
+  font-size: 16px;
+  color: var(--ortho-muted);
+  max-width: 540px;
+  margin: 0 auto;
+}
+.ortho-highlight {
+  background: linear-gradient(90deg, var(--ortho-teal), var(--ortho-teal2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   NAVBAR
+══════════════════════════════════════════════════════════════ */
+.ortho-navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  padding: 20px 0;
+  transition: background 0.3s, padding 0.3s, backdrop-filter 0.3s, box-shadow 0.3s;
+}
+.ortho-navbar.scrolled {
+  background: rgba(10,22,40,0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  padding: 12px 0;
+  box-shadow: 0 2px 32px rgba(0,0,0,0.4);
+}
+.ortho-nav-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+.ortho-logo-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ortho-white);
+  flex-shrink: 0;
+  transition: opacity 0.2s;
+}
+.ortho-logo-btn:hover { opacity: 0.85; }
+.ortho-logo-icon {
+  width: 36px;
+  height: 36px;
+  color: var(--ortho-teal);
+  flex-shrink: 0;
+}
+.ortho-logo-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  text-align: left;
+}
+.ortho-logo-text strong {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: #FFFFFF;
+}
+.ortho-logo-text small {
+  font-size: 10px;
+  color: var(--ortho-muted);
+  letter-spacing: 0.5px;
+}
+
+.ortho-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.ortho-nav-link {
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ortho-muted);
+  border-radius: 8px;
+  transition: color 0.2s, background 0.2s;
+  position: relative;
+}
+.ortho-nav-link:hover { color: var(--ortho-white); background: rgba(255,255,255,0.05); }
+.ortho-nav-link.active {
+  color: var(--ortho-teal2);
+  background: rgba(14,165,176,0.12);
+  font-weight: 700;
+}
+.ortho-nav-link.active::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ortho-teal);
+}
+
+.ortho-nav-login {
+  margin-left: 12px;
+  padding: 9px 20px;
+  background: linear-gradient(135deg, var(--ortho-teal), var(--ortho-teal2));
+  color: var(--ortho-navy) !important;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 50px;
+  flex-shrink: 0;
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 2px 14px rgba(14,165,176,0.3);
+}
+.ortho-nav-login:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(14,165,176,0.45); }
+
+.ortho-hamburger {
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+  margin-left: auto;
+  padding: 6px;
+}
+.ortho-hamburger span {
+  display: block;
+  width: 22px;
+  height: 2px;
+  background: var(--ortho-white);
+  border-radius: 2px;
+  transition: 0.3s;
+}
+
+.ortho-mobile-menu {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 24px 20px;
+  background: rgba(10,22,40,0.97);
+  border-top: 1px solid var(--ortho-border);
+}
+.ortho-mobile-link {
+  padding: 13px 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ortho-muted);
+  text-align: left;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  transition: color 0.2s;
+}
+.ortho-mobile-link.active { color: var(--ortho-teal2); font-weight: 700; }
+.ortho-mobile-link:hover { color: var(--ortho-white); }
+.ortho-mobile-login {
+  margin-top: 16px;
+  padding: 12px;
+  background: linear-gradient(135deg, var(--ortho-teal), var(--ortho-teal2));
+  color: var(--ortho-navy) !important;
+  font-weight: 700;
+  border-radius: 50px;
+  font-size: 14px;
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+  .ortho-nav-links, .ortho-nav-login { display: none; }
+  .ortho-hamburger { display: flex; }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   HERO
+══════════════════════════════════════════════════════════════ */
+.ortho-hero {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 80% 60% at 70% 50%, rgba(14,165,176,0.12) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 80% at 20% 80%, rgba(30,58,95,0.4) 0%, transparent 65%),
+    var(--ortho-navy);
+  padding-top: 80px;
+}
+
+/* Particle grid */
+.ortho-particle-grid {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ortho-particle {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--ortho-teal);
+  opacity: 0;
+  animation: orthoParticleFloat calc(6s + var(--i, 0) * 0.4s) ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 0.3s);
+  left: calc(var(--i, 0) * 5% + 2.5%);
+  top: calc(100% + 20px);
+}
+@keyframes orthoParticleFloat {
+  0%   { opacity: 0; transform: translateY(0) scale(1); }
+  20%  { opacity: 0.6; }
+  80%  { opacity: 0.3; }
+  100% { opacity: 0; transform: translateY(-110vh) scale(0.5); }
+}
+
+/* Floating bone SVGs */
+.ortho-bones-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ortho-bone {
+  position: absolute;
+  color: rgba(14,165,176,0.12);
+  animation: orthoBoatSway 10s ease-in-out infinite;
+}
+.bone-1 { width: 100px; top: 10%; right: 8%;  animation-delay: 0s;    animation-duration: 11s; }
+.bone-2 { width:  70px; top: 60%; right: 20%; animation-delay: 1.5s;  animation-duration:  9s; transform: rotate(45deg); }
+.bone-3 { width: 120px; top: 30%; right: 2%;  animation-delay: 3s;    animation-duration: 13s; transform: rotate(-20deg); }
+.bone-4 { width:  60px; top: 80%; left: 5%;   animation-delay: 0.5s;  animation-duration: 10s; transform: rotate(15deg); }
+.bone-5 { width:  90px; top: 20%; left: 2%;   animation-delay: 2s;    animation-duration: 12s; transform: rotate(-40deg); }
+.bone-6 { width:  50px; top: 50%; left: 15%;  animation-delay: 4s;    animation-duration:  8s; transform: rotate(30deg); }
+@keyframes orthoBoatSway {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%       { transform: translateY(-16px) rotate(5deg); }
+}
+
+/* Orbital ring decorations */
+.ortho-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(14,165,176,0.08);
+  animation: orthoRingPulse 8s ease-in-out infinite;
+}
+.ring-1 { width: 320px; height: 320px; top: 5%;  right: -60px; animation-delay: 0s; }
+.ring-2 { width: 220px; height: 220px; top: 20%; right: 20px;  animation-delay: 2s; }
+.ring-3 { width: 160px; height: 160px; bottom: 15%; left: 10%; animation-delay: 1s; }
+.ring-4 { width: 100px; height: 100px; bottom: 30%; left: 25%; animation-delay: 3s; }
+@keyframes orthoRingPulse {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50%       { opacity: 1;   transform: scale(1.06); }
+}
+
+/* 3-D Sphere */
+.ortho-sphere-wrap {
+  position: absolute;
+  right: -60px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 500px;
+  height: 500px;
+  pointer-events: none;
+  opacity: 0.18;
+}
+.ortho-sphere {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  animation: orthoSphereRotate 20s linear infinite;
+}
+@keyframes orthoSphereRotate {
+  from { transform: rotateY(0deg) rotateX(20deg); }
+  to   { transform: rotateY(360deg) rotateX(20deg); }
+}
+.ortho-sphere-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--ortho-teal);
+}
+.ring-x { transform: rotateX(0deg); }
+.ring-y { transform: rotateY(90deg); }
+.ring-z { transform: rotateZ(45deg); }
+.ortho-sphere-core {
+  position: absolute;
+  inset: 20%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(14,165,176,0.3) 0%, transparent 70%);
+}
+
+/* Hero content */
+.ortho-hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px;
+  max-width: 680px;
+}
+@media (max-width: 768px) {
+  .ortho-hero-content { padding: 0 24px; }
+  .ortho-sphere-wrap { opacity: 0.08; right: -100px; width: 350px; height: 350px; }
+}
+
+.ortho-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border: 1px solid var(--ortho-border);
+  border-radius: 50px;
+  font-size: 12px;
+  color: var(--ortho-teal2);
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  background: rgba(14,165,176,0.07);
+  margin-bottom: 24px;
+}
+.ortho-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ortho-teal);
+  animation: orthoBlink 1.4s ease-in-out infinite;
+}
+@keyframes orthoBlink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.4; transform: scale(0.8); }
+}
+
+.ortho-hero-title {
+  font-size: clamp(38px, 5.5vw, 72px);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -1.5px;
+  margin-bottom: 24px;
+  color: #FFFFFF !important;
+}
+.ortho-title-line1 { display: block; color: #FFFFFF; }
+.ortho-title-line2 { display: block; }
+.ortho-title-gradient {
+  background: linear-gradient(90deg, var(--ortho-teal), var(--ortho-teal2), var(--ortho-gold));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  background-size: 200%;
+  animation: orthoGradientShift 4s ease-in-out infinite alternate;
+}
+@keyframes orthoGradientShift {
+  0%   { background-position: 0%; }
+  100% { background-position: 100%; }
+}
+.ortho-title-line3 { display: block; color: rgba(255,255,255,0.7); font-size: 0.72em; letter-spacing: -0.5px; margin-top: 4px; }
+
+.ortho-hero-desc {
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--ortho-muted) !important;
+  margin-bottom: 32px;
+  max-width: 540px;
+}
+
+.ortho-hero-actions {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 48px;
+}
+
+/* Stat chips */
+.ortho-hero-stats {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.ortho-stat-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 20px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--ortho-border);
+  border-radius: 14px;
+  backdrop-filter: blur(8px);
+  transition: transform 0.22s, border-color 0.22s;
+}
+.ortho-stat-chip:hover { transform: translateY(-3px); border-color: var(--ortho-teal); }
+.ortho-stat-chip strong { font-size: 22px; font-weight: 800; color: var(--ortho-teal2); }
+.ortho-stat-chip span  { font-size: 11px; color: var(--ortho-muted); margin-top: 3px; white-space: nowrap; }
+
+/* Scroll cue */
+.ortho-scroll-cue {
+  position: absolute;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: orthoScrollBounce 2s ease-in-out infinite;
+}
+.ortho-scroll-line {
+  width: 1.5px;
+  height: 36px;
+  background: linear-gradient(to bottom, var(--ortho-teal), transparent);
+}
+.ortho-scroll-label {
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--ortho-muted);
+}
+@keyframes orthoScrollBounce {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50%       { transform: translateX(-50%) translateY(8px); }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ABOUT
+══════════════════════════════════════════════════════════════ */
+.ortho-about {
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 50%, rgba(30,58,95,0.3) 0%, transparent 65%),
+    rgba(255,255,255,0.01);
+}
+.ortho-about-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 72px;
+  align-items: center;
+}
+@media (max-width: 768px) { .ortho-about-grid { grid-template-columns: 1fr; gap: 48px; } }
+
+/* 3-D card */
+.ortho-about-visual { position: relative; }
+.ortho-about-card-3d {
+  perspective: 900px;
+  transform-style: preserve-3d;
+}
+.ortho-about-card-face {
+  background: rgba(14,165,176,0.08);
+  border: 1px solid var(--ortho-border);
+  border-radius: 24px;
+  padding: 40px;
+  transform: rotateY(-8deg) rotateX(4deg);
+  transition: transform 0.5s;
+  animation: orthoCardFloat 6s ease-in-out infinite;
+}
+.ortho-about-card-face:hover { transform: rotateY(0deg) rotateX(0deg); }
+@keyframes orthoCardFloat {
+  0%, 100% { transform: rotateY(-8deg) rotateX(4deg) translateY(0); }
+  50%       { transform: rotateY(-5deg) rotateX(2deg) translateY(-10px); }
+}
+
+/* X-ray art */
+.ortho-xray-art {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 20px;
+}
+.ortho-xray-spine {
+  width: 24px;
+  height: 160px;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(14,165,176,0.5) 0px,
+    rgba(14,165,176,0.5) 18px,
+    transparent 18px,
+    transparent 24px
+  );
+  border-radius: 12px;
+  animation: orthoXrayGlow 3s ease-in-out infinite;
+}
+.ortho-xray-knee {
+  width: 90px;
+  height: 90px;
+  border-radius: 50% 50% 45% 45%;
+  border: 3px solid rgba(14,165,176,0.4);
+  position: relative;
+  animation: orthoXrayGlow 3s ease-in-out infinite 1s;
+}
+.ortho-xray-knee::after {
+  content: "";
+  position: absolute;
+  inset: 25%;
+  border-radius: 50%;
+  background: rgba(14,165,176,0.15);
+}
+@keyframes orthoXrayGlow {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(14,165,176,0.4)); }
+  50%       { filter: drop-shadow(0 0 16px rgba(14,165,176,0.8)); }
+}
+.ortho-xray-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--ortho-teal);
+}
+
+.ortho-about-badge-float {
+  position: absolute;
+  bottom: -20px;
+  right: -20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  background: linear-gradient(135deg, var(--ortho-blue), var(--ortho-navy));
+  border: 1px solid var(--ortho-border);
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  animation: orthoBadgePop 6s ease-in-out 1s infinite;
+}
+@keyframes orthoBadgePop {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-6px); }
+}
+
+.ortho-about-text p {
+  font-size: 15.5px;
+  color: var(--ortho-muted);
+  line-height: 1.7;
+  margin-bottom: 16px;
+}
+.ortho-about-text .ortho-eyebrow { margin-bottom: 10px; }
+.ortho-about-text .ortho-section-title { margin-bottom: 20px; }
+
+.ortho-feature-list {
+  list-style: none;
+  margin-bottom: 28px;
+  display: grid;
+  gap: 10px;
+}
+.ortho-feature-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14.5px;
+  color: var(--ortho-muted);
+}
+.ortho-check {
+  color: var(--ortho-teal2);
+  font-weight: 800;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   SERVICES
+══════════════════════════════════════════════════════════════ */
+.ortho-services {
+  background:
+    radial-gradient(ellipse 50% 60% at 80% 50%, rgba(14,165,176,0.07) 0%, transparent 65%),
+    rgba(0,0,0,0.1);
+}
+.ortho-services-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+@media (max-width: 1024px) { .ortho-services-grid { grid-template-columns: repeat(2,1fr); } }
+@media (max-width: 600px)  { .ortho-services-grid { grid-template-columns: 1fr; } }
+
+.ortho-service-card {
+  position: relative;
+  padding: 32px 28px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 20px;
+  overflow: hidden;
+  transition: transform 0.3s, border-color 0.3s, box-shadow 0.3s;
+  animation: orthoFadeUp 0.6s both;
+  animation-delay: calc(var(--card-index, 0) * 0.1s);
+}
+.ortho-service-card:hover {
+  transform: translateY(-6px);
+  border-color: rgba(14,165,176,0.35);
+  box-shadow: 0 16px 48px rgba(14,165,176,0.12);
+}
+@keyframes orthoFadeUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.ortho-service-icon-wrap {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 20px;
+}
+.ortho-service-icon {
+  font-size: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  background: rgba(14,165,176,0.1);
+  border-radius: 14px;
+  position: relative;
+  z-index: 1;
+}
+.ortho-service-glow {
+  position: absolute;
+  inset: -4px;
+  border-radius: 18px;
+  background: radial-gradient(circle, rgba(14,165,176,0.2) 0%, transparent 70%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.ortho-service-card:hover .ortho-service-glow { opacity: 1; }
+
+.ortho-service-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ortho-white);
+  margin-bottom: 10px;
+}
+.ortho-service-desc {
+  font-size: 14px;
+  color: var(--ortho-muted);
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+.ortho-service-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ortho-teal2);
+  transition: gap 0.2s;
+}
+.ortho-service-link:hover { text-decoration: underline; }
+
+/* ══════════════════════════════════════════════════════════════
+   DOCTOR
+══════════════════════════════════════════════════════════════ */
+.ortho-doctor {
+  background:
+    radial-gradient(ellipse 55% 60% at 15% 50%, rgba(30,58,95,0.4) 0%, transparent 65%);
+}
+.ortho-doctor-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 72px;
+  align-items: center;
+}
+@media (max-width: 768px) { .ortho-doctor-grid { grid-template-columns: 1fr; gap: 48px; } }
+
+.ortho-doctor-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+.ortho-doc-avatar-wrap {
+  position: relative;
+  width: 180px;
+  height: 180px;
+}
+.ortho-doc-avatar {
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--ortho-blue), rgba(14,165,176,0.3));
+  border: 3px solid rgba(14,165,176,0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+}
+.ortho-doc-initials {
+  font-size: 48px;
+  font-weight: 900;
+  color: var(--ortho-teal2);
+  letter-spacing: -1px;
+}
+.ortho-doc-rings { position: absolute; inset: 0; }
+.ortho-doc-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(14,165,176,0.2);
+  animation: orthoDoctorRing 6s ease-in-out infinite;
+}
+.r1 { inset: -20px; animation-delay: 0s; }
+.r2 { inset: -40px; animation-delay: 1s; }
+@keyframes orthoDoctorRing {
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50%       { opacity: 0.8; transform: scale(1.04); }
+}
+
+.ortho-doc-credentials {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 300px;
+}
+.ortho-doc-cred-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--ortho-border);
+  border-radius: 12px;
+  font-size: 13.5px;
+  color: var(--ortho-muted);
+}
+.ortho-cred-icon { font-size: 18px; flex-shrink: 0; }
+
+.ortho-doctor-info .ortho-eyebrow { margin-bottom: 10px; }
+.ortho-doctor-info .ortho-section-title { margin-bottom: 6px; }
+.ortho-doc-specialty {
+  font-size: 14px;
+  color: var(--ortho-teal2);
+  font-weight: 600;
+  margin-bottom: 20px;
+}
+.ortho-doctor-info p {
+  font-size: 15px;
+  color: var(--ortho-muted);
+  line-height: 1.7;
+  margin-bottom: 16px;
+}
+.ortho-doc-specialisations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+.ortho-spec-tag {
+  padding: 5px 14px;
+  background: rgba(14,165,176,0.1);
+  border: 1px solid rgba(14,165,176,0.2);
+  border-radius: 50px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ortho-teal2);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   CONTACT
+══════════════════════════════════════════════════════════════ */
+.ortho-contact {
+  background:
+    radial-gradient(ellipse 55% 60% at 85% 50%, rgba(14,165,176,0.08) 0%, transparent 65%);
+}
+.ortho-contact-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 64px;
+  align-items: start;
+}
+@media (max-width: 900px) { .ortho-contact-grid { grid-template-columns: 1fr; gap: 48px; } }
+
+.ortho-contact-info .ortho-eyebrow { margin-bottom: 10px; }
+.ortho-contact-info .ortho-section-title { margin-bottom: 16px; }
+.ortho-contact-info > p { font-size: 15px; color: var(--ortho-muted); line-height: 1.7; margin-bottom: 32px; }
+
+.ortho-contact-details { display: flex; flex-direction: column; gap: 20px; }
+.ortho-contact-item { display: flex; align-items: flex-start; gap: 16px; }
+.ortho-contact-icon { font-size: 22px; flex-shrink: 0; margin-top: 2px; }
+.ortho-contact-item div { display: flex; flex-direction: column; gap: 4px; }
+.ortho-contact-item strong { font-size: 13px; font-weight: 700; color: var(--ortho-white); }
+.ortho-contact-item a,
+.ortho-contact-item span { font-size: 14px; color: var(--ortho-muted); line-height: 1.5; }
+.ortho-contact-item a:hover { color: var(--ortho-teal2); }
+
+/* Form */
+.ortho-contact-form-wrap {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--ortho-border);
+  border-radius: 24px;
+  padding: 36px;
+}
+.ortho-form-title {
+  font-size: 20px;
+  font-weight: 800;
+  margin-bottom: 24px;
+  color: var(--ortho-white);
+}
+.ortho-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media (max-width: 540px) { .ortho-form-row { grid-template-columns: 1fr; } }
+.ortho-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+.ortho-form-field label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ortho-muted);
+  letter-spacing: 0.3px;
+}
+.ortho-form-field input,
+.ortho-form-field select,
+.ortho-form-field textarea {
+  background: rgba(255,255,255,0.05);
+  border: 1.5px solid rgba(255,255,255,0.08);
+  border-radius: 10px;
+  padding: 11px 14px;
+  font-size: 14px;
+  color: var(--ortho-white);
+  font-family: var(--font-sans);
+  transition: border-color 0.2s, background 0.2s;
+  outline: none;
+  resize: vertical;
+  -webkit-appearance: none;
+}
+.ortho-form-field select option { background: var(--ortho-navy); color: var(--ortho-white); }
+.ortho-form-field input:focus,
+.ortho-form-field select:focus,
+.ortho-form-field textarea:focus {
+  border-color: var(--ortho-teal);
+  background: rgba(14,165,176,0.06);
+}
+.ortho-form-field input::placeholder,
+.ortho-form-field textarea::placeholder { color: rgba(139,174,192,0.5); }
+
+.ortho-form-note {
+  margin-top: 10px;
+  font-size: 11px;
+  color: rgba(139,174,192,0.6);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.ortho-form-success {
+  text-align: center;
+  padding: 32px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.ortho-success-icon { font-size: 48px; }
+.ortho-form-success h3 { font-size: 22px; font-weight: 800; color: #FFFFFF; }
+.ortho-form-success p { font-size: 14.5px; color: var(--ortho-muted); line-height: 1.65; }
+
+/* ══════════════════════════════════════════════════════════════
+   FOOTER
+══════════════════════════════════════════════════════════════ */
+.ortho-footer {
+  background: rgba(0,0,0,0.3);
+  border-top: 1px solid var(--ortho-border);
+  padding: 60px 0 32px;
+}
+.ortho-footer-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 2fr 1.5fr;
+  gap: 40px;
+  margin-bottom: 40px;
+}
+@media (max-width: 1024px) { .ortho-footer-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px)  { .ortho-footer-grid { grid-template-columns: 1fr; gap: 28px; } }
+
+.ortho-footer-brand strong { font-size: 18px; font-weight: 800; display: block; margin-bottom: 4px; color: #FFFFFF; }
+.ortho-footer-brand small  { font-size: 11px; color: var(--ortho-muted); }
+.ortho-footer-desc { font-size: 13px; color: var(--ortho-muted); line-height: 1.6; margin-top: 10px; }
+.ortho-footer-heading { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--ortho-teal); display: block; margin-bottom: 14px; }
+.ortho-footer-link {
+  display: block;
+  font-size: 14px;
+  color: var(--ortho-muted);
+  margin-bottom: 8px;
+  text-align: left;
+  transition: color 0.2s;
+}
+.ortho-footer-link:hover { color: var(--ortho-white); }
+.ortho-footer > .ortho-container > .ortho-footer-grid + div p,
+.ortho-footer-grid p { font-size: 13px; color: var(--ortho-muted); line-height: 1.6; margin-bottom: 4px; }
+
+.ortho-footer-bottom {
+  border-top: 1px solid rgba(255,255,255,0.06);
+  padding-top: 20px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: rgba(139,174,192,0.5);
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -1,0 +1,93 @@
+# OrthoNova / CareHub Backend (FastAPI + PostgreSQL)
+
+Complete FastAPI + SQLAlchemy 2.x + PostgreSQL backend matching the React frontend in `../frontend`.
+
+## Setup (Local)
+
+1. Copy `.env.example` to `.env` and configure `DATABASE_URL`, `TEST_DATABASE_URL`, `JWT_SECRET` (minimum 32 random characters), and seed variables (`SEED_RECEPTION_*`, `SEED_DOCTOR_*`, and `SEED_ADMIN_*`).
+2. Create a virtual environment and install dependencies:
+   ```bash
+   python -m venv .venv
+   .venv/Scripts/activate  # or source .venv/bin/activate
+   pip install -r requirements.txt
+   ```
+3. Run Alembic migrations:
+   ```bash
+   alembic upgrade head
+   ```
+4. Seed initial data:
+   - Production / clean clinic setup (no sample patients):
+     ```bash
+     python scripts/seed_production.py
+     ```
+   - Local development demo data (refuses to run when `ENVIRONMENT=production`; requires `SEED_*` password env vars):
+     ```bash
+     python -m scripts.seed
+     ```
+5. Start the API server (port `8000`):
+   ```bash
+   uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+   ```
+
+## Production Seed & Data Clear Scripts
+
+- **`scripts/seed_production.py`** (`make seed-prod`):
+  - Idempotent; safe as a Render `preDeployCommand` (`alembic upgrade head && python scripts/seed_production.py`).
+  - Creates only `orthopaedics`, starting counters (`UHID-1001`, `INV-3401`, `VIS-8801`, `QUE-101`, etc.), `fee_settings` (`SEED_CONSULTATION_FEE`, default `0`), `bmi_scheme` (`asia_pacific`), clinical reference trees/catalogs, starter medicines & charges (skip with `--no-starter-medicines` / `--no-starter-charges`), and **two** users (`reception` + `orthopaedics`), plus optional `admin` when `SEED_CREATE_ADMIN=true`.
+  - Passwords are validated (`>= 12` chars, not equal to email, not common/weak) and never printed.
+  - Flags: `--reset-passwords`, `--yes-replace`, `--allow-existing-data`, `--no-starter-medicines`, `--no-starter-charges`.
+- **`scripts/clear_data.py`** (`make clear-data`):
+  - Wipes all patient, visit, queue, invoice, payment, follow-up, enquiry, audit log (`TRUNCATE TABLE audit_logs RESTART IDENTITY`), refresh token, notification state, and stored document files (local disk or S3), while preserving the configured reception + doctor logins, departments, settings, and clinical catalogs.
+  - Resets counters to fresh starting values (note: subsequent IDs such as `UHID-1001` will reuse earlier numbers).
+  - Flags: `--yes` (required), `--dry-run`, `--force-production`, `--confirm-db-name NAME`, `--keep-email EMAIL`, `--keep-admin`, `--wipe-catalogs`.
+
+## Deploying to Vercel (Frontend) + Render (Backend & Postgres)
+
+### Cross-Site Cookies & Rewrites
+- [`frontend/vercel.json`](../frontend/vercel.json) proxies `/api/v1/*` to the Render backend service and falls back all other routes (`/*`) to `/index.html` for SPA deep links such as `/ortho/consultation`.
+- Update the Render backend hostname inside `frontend/vercel.json` to match your Render web service URL, and keep `VITE_API_BASE_URL=/api/v1` on Vercel. Because the browser sees a single origin, `HttpOnly; SameSite=Lax; Secure` refresh cookies work without third-party cookie restrictions. (If you instead point `VITE_API_BASE_URL` directly at Render without the rewrite, set `COOKIE_SAMESITE=none`, `COOKIE_SECURE=true`, and exact `CORS_ORIGINS`.)
+
+### WebSockets (`VITE_WS_URL`)
+- Vercel rewrites do not proxy WebSockets. Set `VITE_WS_URL=wss://<your-render-service>.onrender.com/api/v1/ws` in Vercel.
+- The frontend authenticates WebSocket connections via a first-message JWT payload (`{"type": "auth", "token": "..."}`), and in production the backend validates the `Origin` header against `CORS_ORIGINS`.
+
+### File Storage (Ephemeral Render Disk vs S3-Compatible / Persistent Disk)
+- Render web service local disks are **ephemeral** (uploaded files are lost on deploy/restart). Choose one of:
+  1. **S3-compatible private bucket (recommended):** Set `STORAGE_BACKEND=s3`, `S3_BUCKET`, `S3_ENDPOINT_URL` (for R2/B2/MinIO; omit for AWS S3), `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PREFIX`. Files stay private and are streamed only through the authenticated `/api/v1/documents/files/{id}` endpoint.
+  2. **Render Persistent Disk:** Attach a persistent disk mounted at `/var/data` and set `STORAGE_BACKEND=local` with `UPLOAD_DIR=/var/data/documents`.
+
+### Render Environment Variables (Names Only)
+Set these on the Render web service (secrets marked `sync: false` in [`../render.yaml`](../render.yaml)):
+- `ENVIRONMENT` (`production`)
+- `DATABASE_URL` (Render Postgres connection string; `postgres://`, `postgresql://`, and `sslmode=require` are automatically normalized to `postgresql+asyncpg://` with `ssl=require`)
+- `JWT_SECRET`
+- `CORS_ORIGINS` (exact Vercel origin, e.g. `https://your-clinic.vercel.app`)
+- `COOKIE_SECURE` (`true`), `COOKIE_SAMESITE` (`lax`, or `none` if not using the Vercel `/api/v1` rewrite)
+- `STORAGE_BACKEND`, `UPLOAD_DIR` (if `local`), and `S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PREFIX` (if `s3`)
+- `SEED_CONSULTATION_FEE`, `SEED_MUST_CHANGE_PASSWORD`
+- `SEED_RECEPTION_EMAIL`, `SEED_RECEPTION_NAME`, `SEED_RECEPTION_PASSWORD`
+- `SEED_DOCTOR_EMAIL`, `SEED_DOCTOR_NAME`, `SEED_DOCTOR_PASSWORD`
+- Optional admin: `SEED_CREATE_ADMIN`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_NAME`, `SEED_ADMIN_PASSWORD`
+- Note: When `ENVIRONMENT=production`, FastAPI automatically disables `/docs`, `/redoc`, and `/openapi.json`; `/health` and `/health/ready` remain enabled for Render health checks.
+
+### Vercel Environment Variables (Names Only)
+- `VITE_DATA_MODE` (`api`)
+- `VITE_API_BASE_URL` (`/api/v1` when using `vercel.json` rewrite)
+- `VITE_WS_URL` (`wss://<your-render-service>.onrender.com/api/v1/ws`)
+
+### Render Free Tier Caveats
+- Free web services sleep after inactivity, causing a cold-start delay on the first request.
+- Free managed PostgreSQL databases expire after their free period and lack automated backup retention. For a live clinic, use a paid Postgres plan with automated backups and persistent or S3-compatible document storage.
+
+## Tests & Linting
+
+```bash
+pytest -v
+ruff check app tests scripts
+```
+
+## CLI User Management
+
+```bash
+python -m scripts.create_user --email doc2@orthonova.in --name "Dr. Priya" --role orthopaedics --password "<strong-password>" --must-change-password
+```
