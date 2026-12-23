@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     CLOUDINARY_URL: str | None = None
     CLOUDINARY_FOLDER: str = "orthonova"
 
+    AUTO_SEED_ON_STARTUP: bool = True
+    AUTO_SEED_MODE: Literal["production", "demo"] = "production"
+
     SEED_ADMIN_EMAIL: str | None = None
     SEED_ADMIN_PASSWORD: str | None = None
     SEED_ADMIN_NAME: str = "Clinic Administrator"

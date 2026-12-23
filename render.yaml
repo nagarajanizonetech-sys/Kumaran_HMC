@@ -56,6 +56,10 @@ services:
         sync: false
       - key: CLOUDINARY_FOLDER
         value: orthonova/documents
+      - key: AUTO_SEED_ON_STARTUP
+        value: "true"
+      - key: AUTO_SEED_MODE
+        value: production
       - key: SEED_MUST_CHANGE_PASSWORD
         value: "true"
       - key: SEED_CONSULTATION_FEE

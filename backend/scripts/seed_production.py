@@ -229,6 +229,98 @@ async def _ensure_single_role_user(
     return f"created ({norm_email})"
 
 
+async def ensure_reference_data(
+    db: AsyncSession,
+    *,
+    consultation_fee: Decimal = Decimal("0.00"),
+    starter_medicines: bool = True,
+    starter_charges: bool = True,
+) -> dict[str, object]:
+    """Ensure baseline department, settings, catalogs, and starting counters exist without modifying users."""
+    dept = await db.scalar(select(DepartmentModel).where(DepartmentModel.id == "orthopaedics"))
+    dept_status = "kept"
+    if dept is None:
+        db.add(DepartmentModel(id="orthopaedics", name="Orthopaedics", is_active=True))
+        await db.flush()
+        dept_status = "created"
+
+    fee_row = await db.scalar(select(FeeSetting).where(FeeSetting.department == "orthopaedics"))
+    fee_status = "kept"
+    if fee_row is None:
+        db.add(FeeSetting(department="orthopaedics", amount=consultation_fee, currency="INR"))
+        fee_status = f"created ({consultation_fee} INR)"
+
+    bmi_row = await db.scalar(select(ClinicSetting).where(ClinicSetting.key == "bmi_scheme"))
+    bmi_status = "kept"
+    if bmi_row is None:
+        db.add(ClinicSetting(key="bmi_scheme", value={"scheme": "asia_pacific"}))
+        bmi_status = "created (asia_pacific)"
+
+    exam_stats = await seed_ortho_exam_catalog(db)
+    ph_stats = await seed_past_history_catalog(db)
+
+    regions_added = 0
+    for idx, (region, fields) in enumerate(STARTER_BODY_REGIONS):
+        if await db.scalar(select(BodyRegionTemplate).where(BodyRegionTemplate.region == region)) is None:
+            db.add(BodyRegionTemplate(region=region, fields=fields, medications=[], sort_order=idx))
+            regions_added += 1
+
+    meds_added = 0
+    med_table_count = int(await db.scalar(select(func.count(MedicineCatalogItem.id))) or 0)
+    default_meds = get_default_medicines()
+    if starter_medicines and med_table_count == 0:
+        for idx, med in enumerate(default_meds, start=101):
+            db.add(MedicineCatalogItem(id=f"MED-{idx}", **med, is_active=True))
+            meds_added += 1
+
+    charges_added = 0
+    charge_table_count = int(await db.scalar(select(func.count(ChargeCatalogItem.id))) or 0)
+    if starter_charges and charge_table_count == 0:
+        for cid, name, cat, price, unit, dept_id in STARTER_CHARGES:
+            db.add(ChargeCatalogItem(id=cid, name=name, category=cat, price=price, unit=unit, department=dept_id))
+            charges_added += 1
+
+    today_str = today_ist().isoformat()
+    counter_defaults: dict[str, int] = {
+        "patient": 1000,
+        "appointment": 7200,
+        "visit": 8800,
+        "invoice": 3400,
+        "payment": 0,
+        "refund": 0,
+        "charge": 310 if (starter_charges and (charges_added > 0 or charge_table_count > 0)) else 100,
+        "followup": 500,
+        "document": 100,
+        "queue": 100,
+        "enquiry": 100,
+        "investigation_order": 1000,
+        "medicine": 100 + len(default_meds) if (starter_medicines and (meds_added > 0 or med_table_count > 0)) else 100,
+        "exam_node": 100,
+        "investigation_catalog": 100,
+        "investigation_rule": 100,
+        "past_history_catalog": 100,
+        f"token:orthopaedics:{today_str}": 100,
+    }
+    counters_created = 0
+    for cname, cval in counter_defaults.items():
+        res = await db.execute(
+            insert(Counter).values(name=cname, value=cval).on_conflict_do_nothing(index_elements=["name"])
+        )
+        counters_created += int(res.rowcount or 0)
+
+    return {
+        "department": dept_status,
+        "feeSetting": fee_status,
+        "bmiScheme": bmi_status,
+        "examCatalog": exam_stats,
+        "pastHistoryCatalog": ph_stats,
+        "bodyRegionsAdded": regions_added,
+        "starterMedicinesAdded": meds_added,
+        "starterChargesAdded": charges_added,
+        "countersCreated": counters_created,
+    }
+
+
 async def run_production_seed(
     *,
     starter_medicines: bool = True,
@@ -281,81 +373,12 @@ async def run_production_seed(
                     "Refusing to run production seed; pass --allow-existing-data if intentional."
                 )
 
-        # 1. Department: orthopaedics only
-        dept = await db.scalar(select(DepartmentModel).where(DepartmentModel.id == "orthopaedics"))
-        dept_status = "kept"
-        if dept is None:
-            db.add(DepartmentModel(id="orthopaedics", name="Orthopaedics", is_active=True))
-            await db.flush()
-            dept_status = "created"
-
-        # 2. Settings: fee_settings (only if missing) and bmi_scheme (only if missing)
-        fee_row = await db.scalar(select(FeeSetting).where(FeeSetting.department == "orthopaedics"))
-        fee_status = "kept"
-        if fee_row is None:
-            db.add(FeeSetting(department="orthopaedics", amount=consultation_fee, currency="INR"))
-            fee_status = f"created ({consultation_fee} INR)"
-
-        bmi_row = await db.scalar(select(ClinicSetting).where(ClinicSetting.key == "bmi_scheme"))
-        bmi_status = "kept"
-        if bmi_row is None:
-            db.add(ClinicSetting(key="bmi_scheme", value={"scheme": "asia_pacific"}))
-            bmi_status = "created (asia_pacific)"
-
-        # 3. Clinical reference lists (draft)
-        exam_stats = await seed_ortho_exam_catalog(db)
-        ph_stats = await seed_past_history_catalog(db)
-
-        regions_added = 0
-        for idx, (region, fields) in enumerate(STARTER_BODY_REGIONS):
-            if await db.scalar(select(BodyRegionTemplate).where(BodyRegionTemplate.region == region)) is None:
-                db.add(BodyRegionTemplate(region=region, fields=fields, medications=[], sort_order=idx))
-                regions_added += 1
-
-        # 4. Starter Medicines & Charges (only when table is empty unless skipped)
-        meds_added = 0
-        med_table_count = int(await db.scalar(select(func.count(MedicineCatalogItem.id))) or 0)
-        default_meds = get_default_medicines()
-        if starter_medicines and med_table_count == 0:
-            for idx, med in enumerate(default_meds, start=101):
-                db.add(MedicineCatalogItem(id=f"MED-{idx}", **med, is_active=True))
-                meds_added += 1
-
-        charges_added = 0
-        charge_table_count = int(await db.scalar(select(func.count(ChargeCatalogItem.id))) or 0)
-        if starter_charges and charge_table_count == 0:
-            for cid, name, cat, price, unit, dept_id in STARTER_CHARGES:
-                db.add(ChargeCatalogItem(id=cid, name=name, category=cat, price=price, unit=unit, department=dept_id))
-                charges_added += 1
-
-        # 5. Counters (fresh starting values only if missing)
-        today_str = today_ist().isoformat()
-        counter_defaults: dict[str, int] = {
-            "patient": 1000,
-            "appointment": 7200,
-            "visit": 8800,
-            "invoice": 3400,
-            "payment": 0,
-            "refund": 0,
-            "charge": 310 if (starter_charges and (charges_added > 0 or charge_table_count > 0)) else 100,
-            "followup": 500,
-            "document": 100,
-            "queue": 100,
-            "enquiry": 100,
-            "investigation_order": 1000,
-            "medicine": 100 + len(default_meds) if (starter_medicines and (meds_added > 0 or med_table_count > 0)) else 100,
-            "exam_node": 100,
-            "investigation_catalog": 100,
-            "investigation_rule": 100,
-            "past_history_catalog": 100,
-            f"token:orthopaedics:{today_str}": 100,
-        }
-        counters_created = 0
-        for cname, cval in counter_defaults.items():
-            res = await db.execute(
-                insert(Counter).values(name=cname, value=cval).on_conflict_do_nothing(index_elements=["name"])
-            )
-            counters_created += int(res.rowcount or 0)
+        ref_summary = await ensure_reference_data(
+            db,
+            consultation_fee=consultation_fee,
+            starter_medicines=starter_medicines,
+            starter_charges=starter_charges,
+        )
 
         # 6. Users: 1 reception + 1 orthopaedics doctor (+ optional admin)
         rec_status = await _ensure_single_role_user(
@@ -401,15 +424,7 @@ async def run_production_seed(
             await db.flush()
 
         return {
-            "department": dept_status,
-            "feeSetting": fee_status,
-            "bmiScheme": bmi_status,
-            "examCatalog": exam_stats,
-            "pastHistoryCatalog": ph_stats,
-            "bodyRegionsAdded": regions_added,
-            "starterMedicinesAdded": meds_added,
-            "starterChargesAdded": charges_added,
-            "countersCreated": counters_created,
+            **ref_summary,
             "receptionUser": rec_status,
             "doctorUser": doc_status,
             "adminUser": admin_status,

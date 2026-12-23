@@ -29,8 +29,9 @@ Complete FastAPI + SQLAlchemy 2.x + PostgreSQL backend matching the React fronte
    uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
    ```
 
-## Production Seed & Data Clear Scripts
+## Production Seed, Auto-Seed & Data Clear Scripts
 
+- **Automatic startup seeding (`AUTO_SEED_ON_STARTUP=true`):** On FastAPI startup (`app/main.py` lifespan -> `app/services/auto_seed.py`), the server acquires a PostgreSQL advisory lock and checks if baseline data is missing. If no users exist yet, it automatically runs `scripts/seed_production.py` (or `scripts/seed.py` when `AUTO_SEED_MODE=demo` outside production); if users exist but reference tables/counters are empty, it restores only the missing reference catalogs/counters without altering logins or clinical records. If users and reference data already exist, startup skips seeding cleanly. Set `AUTO_SEED_ON_STARTUP=false` to disable.
 - **`scripts/seed_production.py`** (`make seed-prod`):
   - Idempotent; safe as a Render `preDeployCommand` (`alembic upgrade head && python scripts/seed_production.py`).
   - Creates only `orthopaedics`, starting counters (`UHID-1001`, `INV-3401`, `VIS-8801`, `QUE-101`, etc.), `fee_settings` (`SEED_CONSULTATION_FEE`, default `0`), `bmi_scheme` (`asia_pacific`), clinical reference trees/catalogs, starter medicines & charges (skip with `--no-starter-medicines` / `--no-starter-charges`), and **two** users (`reception` + `orthopaedics`), plus optional `admin` when `SEED_CREATE_ADMIN=true`.

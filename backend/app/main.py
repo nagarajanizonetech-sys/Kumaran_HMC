@@ -1,6 +1,7 @@
 import logging
 import time
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -34,6 +35,7 @@ from app.core.config import get_settings
 from app.core.errors import error_response, register_exception_handlers
 from app.core.limiter import limiter
 from app.core.logging import request_id_ctx, setup_logging
+from app.services.auto_seed import ensure_seeded_on_startup
 from app.services.storage import StorageError
 
 settings = get_settings()
@@ -55,12 +57,18 @@ def create_app() -> FastAPI:
             "(ensure a persistent volume is mounted at UPLOAD_DIR)."
         )
 
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        await ensure_seeded_on_startup(active_settings)
+        yield
+
     app = FastAPI(
         title=active_settings.APP_NAME,
         version="0.1.0",
         docs_url=None if active_settings.is_production else "/docs",
         redoc_url=None if active_settings.is_production else "/redoc",
         openapi_url=None if active_settings.is_production else "/openapi.json",
+        lifespan=lifespan,
     )
 
     app.state.limiter = limiter
