@@ -1,4 +1,7 @@
-.PHONY: run migrate seed seed-prod reset-data clear-data test lint
+.PHONY: dev run migrate seed seed-prod reset-data clear-data test lint
+
+dev:
+	python -c "import os, subprocess, sys; os.environ['ENVIRONMENT']='development'; sys.exit(subprocess.call([sys.executable, 'scripts/start.py']))"
 
 run:
 	uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload

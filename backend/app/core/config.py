@@ -82,6 +82,8 @@ class Settings(BaseSettings):
     CLOUDINARY_URL: str | None = None
     CLOUDINARY_FOLDER: str = "orthonova"
 
+    AUTO_MIGRATE: bool = True
+    AUTO_SEED: bool = False
     AUTO_SEED_ON_STARTUP: bool = True
     AUTO_SEED_MODE: Literal["production", "demo"] = "production"
 

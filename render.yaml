@@ -4,8 +4,7 @@ services:
     runtime: python
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    preDeployCommand: alembic upgrade head && python scripts/seed_production.py
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: python scripts/start.py
     healthCheckPath: /health
     envVars:
       - key: ENVIRONMENT
@@ -56,6 +55,10 @@ services:
         sync: false
       - key: CLOUDINARY_FOLDER
         value: orthonova/documents
+      - key: AUTO_MIGRATE
+        value: "true"
+      - key: AUTO_SEED
+        value: "true"
       - key: AUTO_SEED_ON_STARTUP
         value: "true"
       - key: AUTO_SEED_MODE

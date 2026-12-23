@@ -38,11 +38,12 @@ Orthopaedic outpatient clinical and reception management system with a React + T
    .\.venv\Scripts\activate
    pip install -r requirements.txt
    ```
-3. Run database migrations:
+3. Start the API server (automatically waits for Postgres, acquires a Postgres advisory lock, runs `alembic upgrade head`, seeds if `AUTO_SEED=true` / production, and starts Uvicorn on port `8000` with `--reload`):
    ```powershell
-   alembic upgrade head
+   python scripts/start.py
+   # or: make dev
    ```
-4. Seed database (choose one):
+4. Optional manual seed commands:
    - **Clean production-style install** (2 logins, catalogs & counters only, no sample patients):
      ```powershell
      python scripts/seed_production.py
@@ -51,10 +52,6 @@ Orthopaedic outpatient clinical and reception management system with a React + T
      ```powershell
      python -m scripts.seed
      ```
-5. Start the API server:
-   ```powershell
-   uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-   ```
 
 ### 2. Frontend (`e:/hinduhospital/frontend`)
 

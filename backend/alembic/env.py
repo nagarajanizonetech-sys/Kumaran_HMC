@@ -1,4 +1,6 @@
 import asyncio
+import logging
+from concurrent.futures import ThreadPoolExecutor
 from logging.config import fileConfig
 
 from alembic import context
@@ -11,11 +13,14 @@ from app.core.config import get_settings
 from app.core.db import Base
 
 config = context.config
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+if config.config_file_name is not None and not logging.getLogger().handlers:
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
+else:
+    logging.getLogger("alembic").setLevel(logging.INFO)
 
 settings = get_settings()
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+override_url = config.attributes.get("sqlalchemy_url")
+config.set_main_option("sqlalchemy.url", str(override_url or settings.DATABASE_URL))
 
 target_metadata = Base.metadata
 
@@ -50,7 +55,18 @@ async def run_async_migrations() -> None:
 
 
 def run_migrations_online() -> None:
-    asyncio.run(run_async_migrations())
+    existing_conn = config.attributes.get("connection")
+    if existing_conn is not None:
+        do_run_migrations(existing_conn)
+        return
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        asyncio.run(run_async_migrations())
+    else:
+        with ThreadPoolExecutor(max_workers=1) as pool_exec:
+            pool_exec.submit(asyncio.run, run_async_migrations()).result()
 
 
 if context.is_offline_mode():

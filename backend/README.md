@@ -74,8 +74,8 @@ Complete FastAPI + SQLAlchemy 2.x + PostgreSQL backend matching the React fronte
 - `python scripts/migrate_storage.py --from local --to s3 [--dry-run | --yes] [--delete-source]`: Copies objects between backends with SHA-256 + byte-length verification before updating each row's `storage_backend` and `storage_meta`.
 
 ### Render Environment Variables (Names Only)
-Set these on the Render web service (secrets marked `sync: false` in [`../render.yaml`](../render.yaml)):
-- `ENVIRONMENT` (`production`)
+Set these on the Render web service (secrets marked `sync: false` in [`../render.yaml`](../render.yaml); Render starts the service with `python scripts/start.py` and `healthCheckPath: /health`):
+- `ENVIRONMENT` (`production`), `AUTO_MIGRATE` (`true`), `AUTO_SEED` (`true`), `AUTO_SEED_ON_STARTUP` (`true`)
 - `DATABASE_URL` (Render Postgres connection string; `postgres://`, `postgresql://`, and `sslmode=require` are automatically normalized to `postgresql+asyncpg://` with `ssl=require`)
 - `JWT_SECRET`
 - `CORS_ORIGINS` (exact Vercel origin, e.g. `https://your-clinic.vercel.app`)
