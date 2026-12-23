@@ -25,9 +25,37 @@ services:
       - key: COOKIE_SAMESITE
         value: lax
       - key: STORAGE_BACKEND
-        value: local
+        value: s3
+      - key: ALLOW_LOCAL_STORAGE_IN_PRODUCTION
+        value: "false"
       - key: UPLOAD_DIR
         value: /var/data/documents
+      - key: MAX_UPLOAD_BYTES
+        value: "26214400"
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_PREFIX
+        value: documents
+      - key: S3_FORCE_PATH_STYLE
+        value: "false"
+      - key: S3_SERVER_SIDE_ENCRYPTION
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_FOLDER
+        value: orthonova/documents
       - key: SEED_MUST_CHANGE_PASSWORD
         value: "true"
       - key: SEED_CONSULTATION_FEE

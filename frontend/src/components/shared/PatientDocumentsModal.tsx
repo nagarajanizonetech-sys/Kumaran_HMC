@@ -54,6 +54,7 @@ export function PatientDocumentsModal({
   defaultCategory = 'Prescription',
 }: PatientDocumentsModalProps) {
   const { state, repository, mode } = useHospitalData();
+  const maxUploadMb = ('uploadLimits' in state ? state.uploadLimits?.maxUploadMb : undefined) ?? 25;
   const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const mobileCameraRef = useRef<HTMLInputElement>(null);
@@ -409,7 +410,7 @@ export function PatientDocumentsModal({
                   : 'Click to browse or drop prescription & documents here'}
               </strong>
               <span style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '4px' }}>
-                Supports <strong>multiple files</strong>: Photos (JPG, PNG, WebP, TIFF) or PDF documents · Up to 25 MB per file
+                Supports <strong>multiple files</strong>: Photos (JPG, PNG, WebP, TIFF) or PDF documents · Up to {maxUploadMb} MB per file
               </span>
             </div>
             <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>

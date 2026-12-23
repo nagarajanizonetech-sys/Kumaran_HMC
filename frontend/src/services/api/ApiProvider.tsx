@@ -20,6 +20,7 @@ import { clearTemplatesCache } from '../../features/doctors/clinical/bodyRegionT
 import { clearExamTreeCache } from '../../features/doctors/clinical/examCatalogService';
 import { clearPastHistoryCatalogCache } from '../../features/doctors/clinical/pastHistoryService';
 import { hospitalApi } from './hospitalApi';
+import type { UploadLimitsConfig } from './contracts';
 import { requestJson } from './httpClient';
 import { wsClient, type WsStatus } from './websocketClient';
 
@@ -32,6 +33,7 @@ export interface ApiHospitalState {
   followUps: FollowUp[];
   fees: FeeConfiguration;
   bmiScheme: BmiScheme;
+  uploadLimits: UploadLimitsConfig;
 }
 
 export interface ApiContextValue {
@@ -55,6 +57,7 @@ const DEFAULT_STATE: ApiHospitalState = {
   followUps: [],
   fees: { orthopaedics: 900, currency: 'INR' },
   bmiScheme: 'asia_pacific',
+  uploadLimits: { maxUploadBytes: 25 * 1024 * 1024, maxUploadMb: 25, storageBackend: 'local' },
 };
 
 async function fetchAllPages<T>(
@@ -91,7 +94,7 @@ export function ApiProvider({ children }: PropsWithChildren) {
       setError(null);
       const isClinician = user.role === 'orthopaedics';
       const deptFilter = isClinician ? user.role : (user.department || undefined);
-      const [patientsRes, queueRes, invoicesRes, followUpsRes, visitsRes, feesRes, bmiSchemeRes] = await Promise.all([
+      const [patientsRes, queueRes, invoicesRes, followUpsRes, visitsRes, feesRes, bmiSchemeRes, uploadLimitsRes] = await Promise.all([
         fetchAllPages((page, pageSize) => hospitalApi.listPatients({ page, pageSize })),
         fetchAllPages((page, pageSize) => hospitalApi.listQueue({ page, pageSize })),
         fetchAllPages((page, pageSize) => hospitalApi.listInvoices({ page, pageSize })),
@@ -99,6 +102,7 @@ export function ApiProvider({ children }: PropsWithChildren) {
         fetchAllPages((page, pageSize) => hospitalApi.listVisits({ page, pageSize, ...(deptFilter ? { department: deptFilter } : {}) })),
         requestJson<FeeConfiguration>('/settings/fees'),
         hospitalApi.getBmiScheme().catch(() => ({ scheme: 'asia_pacific' as BmiScheme })),
+        hospitalApi.getUploadLimits().catch(() => DEFAULT_STATE.uploadLimits),
       ]);
 
       setState((prev) => ({
@@ -111,6 +115,7 @@ export function ApiProvider({ children }: PropsWithChildren) {
         consultations: visitsRes.items,
         fees: feesRes,
         bmiScheme: bmiSchemeRes.scheme,
+        uploadLimits: uploadLimitsRes,
       }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not fetch clinic data from API.');

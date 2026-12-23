@@ -211,12 +211,12 @@ export interface ReportSummary {
   - **Events & Audit:** Writes `DELETE_FOLLOW_UP` audit log and broadcasts WebSocket `follow_up.deleted`. Excluded from `GET /follow-ups` and `GET /reports/summary`.
 
 ### Documents (`/api/v1/documents`, `/api/v1/patients/:patientId/documents`, `/api/v1/patients/:patientId/pending-investigations`)
-- `GET /patients/:patientId/documents?page=&pageSize=` → `PaginatedResponse<PatientDocument>`
+- `GET /patients/:patientId/documents?page=&pageSize=` → `PaginatedResponse<PatientDocument>` (excludes soft-deleted and purged rows)
 - `GET /patients/:patientId/pending-investigations?page=&pageSize=` → `PaginatedResponse<PendingInvestigationOut>` (orders with `Pending` status from patient's department visits, newest first)
-- `POST /documents` — `multipart/form-data`: `patientId`, `category?`, `visitId?`, `investigationOrderId?`, `name?`, `file` → `PatientDocument` (`url: "/api/v1/documents/files/{id}"`, `investigationOrderId?`, `requestedLabel?`, `unskippedOrder`). Allowed on Finalized visits; defaults `category` from modality when `investigationOrderId` is provided.
-- `GET /documents/files/:documentId` and `GET /documents/files/:documentId/view` — Authenticated binary stream (`Range` / inline / attachment)
+- `POST /documents` — `multipart/form-data`: `patientId`, `category?`, `visitId?`, `investigationOrderId?`, `name?`, `file` → `PatientDocument` (`url: "/api/v1/documents/files/{id}"`, `investigationOrderId?`, `requestedLabel?`, `unskippedOrder`). Streams via `SpooledTemporaryFile` (2 MB RAM threshold) into configured `STORAGE_BACKEND` (`local | s3 | cloudinary`) under provider-independent key `patients/<patientId>/<uuid>`; returns `503 STORAGE_UNAVAILABLE` if storage fails and cleans up storage object if DB commit fails. Allowed on Finalized visits; defaults `category` from modality when `investigationOrderId` is provided.
+- `GET /documents/files/:documentId` and `GET /documents/files/:documentId/view` — Authenticated binary `StreamingResponse` from the document's recorded `storageBackend` (`200 OK` or `206 Partial Content` for `Range: bytes=...`, `Accept-Ranges: bytes`, `Cache-Control: private, no-store`; SVG forced `attachment` + `Content-Security-Policy: sandbox`). Never redirects or exposes signed/public cloud URLs.
 - `PATCH /documents/:id` — Body: `{ name }` → `PatientDocument`
-- `DELETE /documents/:id` — `204` (soft delete)
+- `DELETE /documents/:id` — `204` (soft delete; retains storage object until `scripts/purge_deleted_documents.py` sets `purged_at`)
 
 ### Charges Catalog (`/api/v1/catalog/charges`)
 - `GET /catalog/charges` → `ClinicChargeItem[]`
@@ -236,9 +236,14 @@ export interface ReportSummary {
 - `GET /templates/body-regions` → `BodyRegionDefinition[]` (read-only server defaults for examination fields)
 - `PUT /templates/body-regions` — **Admin only** (`403` for doctors/reception). Body: `BodyRegionDefinition[]` → `BodyRegionDefinition[]`
 
-### Settings (`/api/v1/settings/fees`)
+### Settings (`/api/v1/settings/fees`, `/api/v1/settings/bmi-scheme`, `/api/v1/settings/upload-limits`)
 - `GET /settings/fees` → `FeeConfiguration`
 - `PUT /settings/fees/:department` — Body: `{ amount, currency: "INR" }` → `FeeConfiguration`
+- `GET /settings/upload-limits` (authenticated: `reception`, `orthopaedics`, `admin`) → `{ maxUploadBytes: number, maxUploadMb: number, storageBackend: "local" | "s3" | "cloudinary" }`. Defaults to `25 MB` for `local`/`s3` and `10 MB` for `cloudinary` unless `MAX_UPLOAD_BYTES` is explicitly set.
+
+### Health (`/health`, `/health/ready`)
+- `GET /health` → `{ status: "ok" }`
+- `GET /health/ready` → `{ status: "ready", database: "connected", storage?: { backend, status } }` (`storage` sub-check runs when `STORAGE_BACKEND != "local"` under a 2 s timeout).
 
 ### Reports (`/api/v1/reports/summary`)
 - `GET /reports/summary?from=&to=&department=` → `ReportSummary` (`procedureRevenue` retained for backward compatibility and returns `0.0`; `totalBillings` continues to include existing invoice charges so historical invoices remain accurate).

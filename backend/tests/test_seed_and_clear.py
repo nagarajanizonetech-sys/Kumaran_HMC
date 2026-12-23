@@ -5,7 +5,6 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import httpx
 import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +16,7 @@ from app.models.auth import AuditLog, DepartmentModel, RefreshToken, User
 from app.models.clinic import Counter, FeeSetting, Invoice, Patient, QueueEntry, Visit
 from app.models.extras import ChargeCatalogItem, Document, MedicineCatalogItem
 from app.services.counters import next_daily_token, next_invoice_id, next_uhid
-from app.services.storage import S3DocumentStorage
+from app.services.storage import S3StorageBackend
 from scripts.clear_data import run_clear_data
 from scripts.seed_production import run_production_seed
 
@@ -37,46 +36,103 @@ def test_normalize_async_database_url_for_render():
 
 @pytest.mark.asyncio
 async def test_s3_document_storage_roundtrip_and_delete_all():
-    store: dict[str, bytes] = {}
+    store: dict[tuple[str, str], dict] = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert "AWS4-HMAC-SHA256" in request.headers.get("Authorization", "")
-        path = request.url.path.lstrip("/")
-        if request.method == "PUT":
-            store[path] = request.content
-            return httpx.Response(200)
-        if request.method == "GET":
-            if request.url.params.get("list-type") == "2":
-                items_xml = "".join(f"<Contents><Key>{k.split('/', 1)[1]}</Key></Contents>" for k in store)
-                body = f'<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>false</IsTruncated>{items_xml}</ListBucketResult>'
-                return httpx.Response(200, text=body)
-            if path in store:
-                return httpx.Response(200, content=store[path])
-            return httpx.Response(404)
-        if request.method == "DELETE":
-            store.pop(path, None)
-            return httpx.Response(204)
-        return httpx.Response(405)
+    class _FakeBody:
+        def __init__(self, data: bytes) -> None:
+            self._data = data
 
-    s3 = S3DocumentStorage(
+        def iter_chunks(self, chunk_size: int = 1024):
+            for i in range(0, len(self._data), chunk_size):
+                yield self._data[i : i + chunk_size]
+
+        def close(self) -> None:
+            return None
+
+    class _FakePaginator:
+        def paginate(self, Bucket: str, Prefix: str = ""):
+            contents = [
+                {"Key": k}
+                for (b, k) in sorted(store)
+                if b == Bucket and k.startswith(Prefix)
+            ]
+            yield {"Contents": contents}
+
+    class _FakeBotoClient:
+        def upload_fileobj(self, Fileobj, Bucket: str, Key: str, ExtraArgs=None):
+            data = Fileobj.read()
+            store[(Bucket, Key)] = {"data": data, "ct": (ExtraArgs or {}).get("ContentType", "application/octet-stream")}
+
+        def get_object(self, Bucket: str, Key: str, Range: str | None = None):
+            from botocore.exceptions import ClientError
+
+            item = store.get((Bucket, Key))
+            if not item:
+                raise ClientError({"Error": {"Code": "NoSuchKey"}, "ResponseMetadata": {"HTTPStatusCode": 404}}, "GetObject")
+            data = item["data"]
+            if Range and Range.startswith("bytes="):
+                s, _, e = Range[6:].partition("-")
+                start = int(s)
+                end = int(e)
+                sliced = data[start : end + 1]
+                return {"Body": _FakeBody(sliced), "ContentLength": len(sliced), "ContentRange": f"bytes {start}-{end}/{len(data)}"}
+            return {"Body": _FakeBody(data), "ContentLength": len(data)}
+
+        def head_object(self, Bucket: str, Key: str):
+            from botocore.exceptions import ClientError
+
+            if (Bucket, Key) not in store:
+                raise ClientError({"Error": {"Code": "NotFound"}, "ResponseMetadata": {"HTTPStatusCode": 404}}, "HeadObject")
+            return {}
+
+        def head_bucket(self, Bucket: str):
+            return {}
+
+        def delete_object(self, Bucket: str, Key: str):
+            store.pop((Bucket, Key), None)
+            return {}
+
+        def delete_objects(self, Bucket: str, Delete: dict):
+            deleted = []
+            for obj in Delete.get("Objects", []):
+                store.pop((Bucket, obj["Key"]), None)
+                deleted.append({"Key": obj["Key"]})
+            return {"Deleted": deleted}
+
+        def get_paginator(self, name: str):
+            assert name == "list_objects_v2"
+            return _FakePaginator()
+
+    s3 = S3StorageBackend(
         bucket="clinic-private-docs",
         access_key_id="AKIA_TEST",
         secret_access_key="SECRET_TEST_KEY",
         region="auto",
         endpoint_url="https://r2.example.test",
         prefix="documents",
-        transport=httpx.MockTransport(handler),
+        boto_client=_FakeBotoClient(),
     )
 
-    key = await s3.save(b"pdf-bytes-123", ".pdf")
-    assert key.startswith("documents/")
-    assert await s3.read(key) == b"pdf-bytes-123"
-    await s3.save(b"img-bytes-456", ".jpg")
-    deleted_count = await s3.delete_all()
+    await s3.put("patients/UHID-1001/a1.pdf", b"pdf-bytes-123", "application/pdf", 13)
+    assert await s3.exists("patients/UHID-1001/a1.pdf") is True
+    stream, length, total = await s3.open("patients/UHID-1001/a1.pdf")
+    read_back = b"".join([chunk async for chunk in stream])
+    assert read_back == b"pdf-bytes-123"
+    assert length == 13
+    assert total == 13
+
+    r_stream, r_len, r_total = await s3.open("patients/UHID-1001/a1.pdf", byte_range=(4, 8))
+    assert b"".join([chunk async for chunk in r_stream]) == b"bytes"
+    assert r_len == 5
+    assert r_total == 13
+
+    await s3.put("patients/UHID-1001/b2.jpg", b"img-bytes-456", "image/jpeg", 13)
+    assert sorted(await s3.list_keys("patients/")) == ["patients/UHID-1001/a1.pdf", "patients/UHID-1001/b2.jpg"]
+    deleted_count = await s3.delete_prefix("patients/")
     assert deleted_count == 2
     assert store == {}
     with pytest.raises(FileNotFoundError):
-        await s3.read(key)
+        await s3.open("patients/UHID-1001/a1.pdf")
 
 
 @pytest.mark.asyncio

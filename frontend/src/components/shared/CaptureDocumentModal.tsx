@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PDFDocument } from 'pdf-lib';
 import {
   AlertTriangle,
@@ -19,6 +19,7 @@ import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { useToast } from '../ui/Toast';
+import { ApiDataContext } from '../../services/api/ApiProvider';
 import {
   loadOrientedBitmap,
   PageImageEditor,
@@ -59,6 +60,7 @@ export interface CaptureDocumentModalProps {
   defaultCategory?: string;
   defaultFileName?: string;
   categories?: string[];
+  maxUploadBytes?: number;
   onUploadFiles: (files: File[], category: string) => Promise<void>;
   onFallbackUpload?: () => void;
 }
@@ -108,9 +110,13 @@ export function CaptureDocumentModal({
   defaultCategory = 'Other',
   defaultFileName,
   categories,
+  maxUploadBytes: propMaxUploadBytes,
   onUploadFiles,
   onFallbackUpload,
 }: CaptureDocumentModalProps) {
+  const apiCtx = useContext(ApiDataContext);
+  const effectiveMaxBytes = propMaxUploadBytes ?? apiCtx?.state.uploadLimits?.maxUploadBytes ?? MAX_UPLOAD_BYTES;
+  const effectiveMaxMb = Math.max(1, Math.round(effectiveMaxBytes / (1024 * 1024)));
   const toast = useToast();
   const videoRef = useRef<HTMLVideoElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -489,8 +495,8 @@ export function CaptureDocumentModal({
           }
         }
         const pdfBytes = await pdfDoc.save();
-        if (pdfBytes.byteLength > MAX_UPLOAD_BYTES) {
-          toast.push('Combined PDF exceeds 25 MB limit. Remove pages or save as separate images.', 'error');
+        if (pdfBytes.byteLength > effectiveMaxBytes) {
+          toast.push(`Combined PDF exceeds ${effectiveMaxMb} MB limit. Remove pages or save as separate images.`, 'error');
           setUploading(false);
           return;
         }
@@ -499,8 +505,8 @@ export function CaptureDocumentModal({
         ];
       } else {
         for (const p of activePages) {
-          if (p.blob.size > MAX_UPLOAD_BYTES) {
-            toast.push('Captured image exceeds 25 MB limit.', 'error');
+          if (p.blob.size > effectiveMaxBytes) {
+            toast.push(`Captured image exceeds ${effectiveMaxMb} MB limit.`, 'error');
             setUploading(false);
             return;
           }
@@ -524,7 +530,7 @@ export function CaptureDocumentModal({
     }
   };
 
-  const canUpload = (pages.length > 0 || stagedPage !== null) && totalRawBytes <= MAX_UPLOAD_BYTES;
+  const canUpload = (pages.length > 0 || stagedPage !== null) && totalRawBytes <= effectiveMaxBytes;
 
   return (
     <>
@@ -537,7 +543,7 @@ export function CaptureDocumentModal({
       footer={
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', flexWrap: 'wrap', gap: '8px' }}>
           <span style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
-            {pages.length} page{pages.length === 1 ? '' : 's'} queued · {(totalRawBytes / 1024).toFixed(0)} KB / 25 MB max
+            {pages.length} page{pages.length === 1 ? '' : 's'} queued · {(totalRawBytes / 1024).toFixed(0)} KB / {effectiveMaxMb} MB max
           </span>
           <div style={{ display: 'flex', gap: '8px' }}>
             <Button variant="ghost" onClick={onClose} disabled={uploading}>
@@ -872,9 +878,9 @@ export function CaptureDocumentModal({
           </div>
         </div>
 
-        {totalRawBytes > MAX_UPLOAD_BYTES && (
+        {totalRawBytes > effectiveMaxBytes && (
           <div style={{ padding: '8px 12px', borderRadius: '8px', background: '#FEF2F2', color: '#991B1B', fontSize: '12px' }}>
-            Captured pages exceed the 25 MB upload limit. Remove one or more pages before uploading.
+            Captured pages exceed the {effectiveMaxMb} MB upload limit. Remove one or more pages before uploading.
           </div>
         )}
 
@@ -892,6 +898,7 @@ export function CaptureDocumentModal({
           pageNumber={editingIndex + 1}
           originalBlob={pages[editingIndex].originalBlob}
           initialState={pages[editingIndex].editState}
+          maxUploadBytes={effectiveMaxBytes}
           onCancel={() => setEditingIndex(null)}
           onApply={(result) => {
             setPages((prev) =>

@@ -46,7 +46,7 @@ from app.models.extras import (
     PatientPastHistoryRevision,
 )
 from app.services.default_medicines import get_default_medicines
-from app.services.storage import get_document_storage
+from app.services.storage import get_storage_backend
 from app.services.time_utils import today_ist
 from scripts.seed_production import STARTER_BODY_REGIONS, STARTER_CHARGES, _load_dotenv_map
 
@@ -141,14 +141,16 @@ async def run_clear_data(
             )
 
         pre_counts = await _collect_counts(db, kept_ids)
-        doc_storage_keys = list((await db.scalars(select(Document.storage_key))).all())
+        doc_records = list(
+            (await db.execute(select(Document.storage_key, Document.storage_backend, Document.storage_meta))).all()
+        )
 
         if dry_run:
             return {
                 "dryRun": True,
                 "keptEmails": [u.email for u in kept_users],
                 "countsToDelete": pre_counts,
-                "documentFilesCount": len(doc_storage_keys),
+                "documentFilesCount": len(doc_records),
             }
 
         deleted_counts: dict[str, int] = {}
@@ -220,12 +222,24 @@ async def run_clear_data(
 
         deleted_files = 0
         if delete_storage_files:
-            storage = get_document_storage()
-            for key in doc_storage_keys:
-                await storage.delete(key)
-                deleted_files += 1
-            extra_deleted = await storage.delete_all()
-            deleted_files += extra_deleted
+            for key, backend_name, meta in doc_records:
+                backend = get_storage_backend(backend_name)
+                try:
+                    await backend.delete(key, meta=meta)
+                    deleted_files += 1
+                except Exception:
+                    pass
+            active_backend = get_storage_backend()
+            deleted_files += await active_backend.delete_prefix("patients/")
+            settings = get_settings()
+            if settings.STORAGE_BACKEND == "local":
+                # Also remove any legacy flat files stored before patient-prefix keys
+                for leftover_key in await active_backend.list_keys(""):
+                    try:
+                        await active_backend.delete(leftover_key)
+                        deleted_files += 1
+                    except Exception:
+                        pass
 
         return {
             "dryRun": False,

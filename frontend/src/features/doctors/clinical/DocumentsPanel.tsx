@@ -43,7 +43,8 @@ export function DocumentsPanel({
   onRefreshVisit?: () => Promise<void>;
 }) {
   const toast = useToast();
-  const { repository } = useHospitalData();
+  const { state, repository } = useHospitalData();
+  const maxUploadMb = ('uploadLimits' in state ? state.uploadLimits?.maxUploadMb : undefined) ?? 25;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const multiInputRef = useRef<HTMLInputElement>(null);
 
@@ -420,7 +421,7 @@ export function DocumentsPanel({
                 {busy ? 'Uploading…' : 'Add Document'}
               </Button>
               <span style={{ fontSize: 9, color: 'var(--muted)' }}>
-                Supports all images (JPG, PNG, WebP, AVIF, GIF, SVG) and PDF up to 25 MB
+                Supports all images (JPG, PNG, WebP, AVIF, GIF, SVG) and PDF up to {maxUploadMb} MB
               </span>
             </div>
           </form>

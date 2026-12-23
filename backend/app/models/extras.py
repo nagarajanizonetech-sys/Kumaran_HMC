@@ -69,9 +69,12 @@ class Document(Base):
     size: Mapped[int] = mapped_column(Integer, nullable=False)
     category: Mapped[str] = mapped_column(String(64), nullable=False)
     storage_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    storage_backend: Mapped[str] = mapped_column(String(32), nullable=False, default="local")
+    storage_meta: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     uploaded_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ChargeCatalogItem(Base):

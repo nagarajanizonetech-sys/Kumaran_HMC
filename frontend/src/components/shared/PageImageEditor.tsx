@@ -226,6 +226,7 @@ interface PageImageEditorProps {
   pageNumber: number;
   originalBlob: Blob;
   initialState?: ImageEditState;
+  maxUploadBytes?: number;
   onCancel: () => void;
   onApply: (result: { blob: Blob; width: number; height: number; editState: ImageEditState; edited: boolean }) => void;
 }
@@ -235,9 +236,11 @@ export function PageImageEditor({
   pageNumber,
   originalBlob,
   initialState,
+  maxUploadBytes = MAX_UPLOAD_BYTES,
   onCancel,
   onApply,
 }: PageImageEditorProps) {
+  const maxUploadMb = Math.max(1, Math.round(maxUploadBytes / (1024 * 1024)));
   const toast = useToast();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const previewBitmapRef = useRef<ImageBitmap | null>(null);
@@ -523,8 +526,8 @@ export function PageImageEditor({
       };
       fullBmp = await loadOrientedBitmap(originalBlob);
       const { blob, width, height } = await renderEditedPageBlob(fullBmp, finalState, MAX_LONG_EDGE);
-      if (blob.size > MAX_UPLOAD_BYTES) {
-        toast.push('Edited image exceeds the 25 MB limit. Try cropping or reducing sharpness.', 'error');
+      if (blob.size > maxUploadBytes) {
+        toast.push(`Edited image exceeds the ${maxUploadMb} MB limit. Try cropping or reducing sharpness.`, 'error');
         setApplying(false);
         return;
       }

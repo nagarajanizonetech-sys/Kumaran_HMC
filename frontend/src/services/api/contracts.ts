@@ -82,3 +82,8 @@ export interface ApiEntities {
   invoices: PaginatedResponse<Invoice>; followUps: PaginatedResponse<FollowUp>; documents: PaginatedResponse<PatientDocument>;
   charges: PaginatedResponse<ChargeItem>;
 }
+export interface UploadLimitsConfig {
+  maxUploadBytes: number;
+  maxUploadMb: number;
+  storageBackend: 'local' | 's3' | 'cloudinary';
+}

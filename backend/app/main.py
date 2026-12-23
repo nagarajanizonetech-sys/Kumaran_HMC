@@ -26,6 +26,7 @@ from app.api.v1.queue import router as queue_router
 from app.api.v1.reports import router as reports_router
 from app.api.v1.settings import bmi_router as bmi_settings_router
 from app.api.v1.settings import router as settings_router
+from app.api.v1.settings import upload_limits_router
 from app.api.v1.templates import router as templates_router
 from app.api.v1.visits import router as visits_router
 from app.api.v1.ws import router as ws_router
@@ -33,6 +34,7 @@ from app.core.config import get_settings
 from app.core.errors import error_response, register_exception_handlers
 from app.core.limiter import limiter
 from app.core.logging import request_id_ctx, setup_logging
+from app.services.storage import StorageError
 
 settings = get_settings()
 setup_logging()
@@ -40,15 +42,32 @@ logger = logging.getLogger(__name__)
 
 
 def create_app() -> FastAPI:
+    active_settings = get_settings()
+    if active_settings.is_production and active_settings.STORAGE_BACKEND == "local":
+        if not active_settings.ALLOW_LOCAL_STORAGE_IN_PRODUCTION:
+            raise RuntimeError(
+                "STORAGE_BACKEND=local is not allowed in production. "
+                "Set STORAGE_BACKEND=s3 (recommended) or cloudinary, or set "
+                "ALLOW_LOCAL_STORAGE_IN_PRODUCTION=true when using a persistent disk."
+            )
+        logger.warning(
+            "ALLOW_LOCAL_STORAGE_IN_PRODUCTION=true: using local disk storage in production "
+            "(ensure a persistent volume is mounted at UPLOAD_DIR)."
+        )
+
     app = FastAPI(
-        title=settings.APP_NAME,
+        title=active_settings.APP_NAME,
         version="0.1.0",
-        docs_url=None if settings.is_production else "/docs",
-        redoc_url=None if settings.is_production else "/redoc",
-        openapi_url=None if settings.is_production else "/openapi.json",
+        docs_url=None if active_settings.is_production else "/docs",
+        redoc_url=None if active_settings.is_production else "/redoc",
+        openapi_url=None if active_settings.is_production else "/openapi.json",
     )
 
     app.state.limiter = limiter
+
+    @app.exception_handler(StorageError)
+    async def storage_error_handler(_request: Request, exc: StorageError):
+        return error_response(503, "STORAGE_UNAVAILABLE", str(exc) or "Document storage service unavailable.")
 
     @app.exception_handler(RateLimitExceeded)
     async def rate_limit_handler(_request: Request, exc: RateLimitExceeded):
@@ -58,7 +77,7 @@ def create_app() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.CORS_ORIGINS,
+        allow_origins=active_settings.CORS_ORIGINS,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -71,8 +90,13 @@ def create_app() -> FastAPI:
         token = request_id_ctx.set(req_id)
         started = time.perf_counter()
 
+        cur_settings = get_settings()
         is_doc_upload = request.method == "POST" and request.url.path.endswith("/documents")
-        max_bytes = (settings.MAX_UPLOAD_BYTES + 2 * 1024 * 1024) if is_doc_upload else min(settings.MAX_REQUEST_BODY_BYTES, 5 * 1024 * 1024)
+        max_bytes = (
+            (cur_settings.effective_max_upload_bytes + 2 * 1024 * 1024)
+            if is_doc_upload
+            else min(cur_settings.MAX_REQUEST_BODY_BYTES, 5 * 1024 * 1024)
+        )
 
         content_length = request.headers.get("content-length")
         if content_length:
@@ -114,6 +138,7 @@ def create_app() -> FastAPI:
     app.include_router(doctors_router, prefix=settings.API_V1_PREFIX)
     app.include_router(settings_router, prefix=settings.API_V1_PREFIX)
     app.include_router(bmi_settings_router, prefix=settings.API_V1_PREFIX)
+    app.include_router(upload_limits_router, prefix=settings.API_V1_PREFIX)
     app.include_router(patients_router, prefix=settings.API_V1_PREFIX)
     app.include_router(past_history_router, prefix=settings.API_V1_PREFIX)
     app.include_router(queue_router, prefix=settings.API_V1_PREFIX)

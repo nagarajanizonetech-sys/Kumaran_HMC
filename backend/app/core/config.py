@@ -60,21 +60,38 @@ class Settings(BaseSettings):
     COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
 
     APPOINTMENT_SLOT_MINUTES: int = 15
-    MAX_UPLOAD_BYTES: int = 25 * 1024 * 1024
+    MAX_UPLOAD_BYTES: int | None = None
     MAX_REQUEST_BODY_BYTES: int = 30 * 1024 * 1024
     UPLOAD_DIR: str = "./storage/documents"
 
-    STORAGE_BACKEND: Literal["local", "s3"] = "local"
+    STORAGE_BACKEND: Literal["local", "s3", "cloudinary"] = "local"
+    ALLOW_LOCAL_STORAGE_IN_PRODUCTION: bool = False
+
     S3_BUCKET: str | None = None
     S3_ENDPOINT_URL: str | None = None
     S3_REGION: str = "auto"
     S3_ACCESS_KEY_ID: str | None = None
     S3_SECRET_ACCESS_KEY: str | None = None
-    S3_PREFIX: str = "documents"
+    S3_PREFIX: str = ""
+    S3_FORCE_PATH_STYLE: bool = False
+    S3_SERVER_SIDE_ENCRYPTION: str | None = None
+
+    CLOUDINARY_CLOUD_NAME: str | None = None
+    CLOUDINARY_API_KEY: str | None = None
+    CLOUDINARY_API_SECRET: str | None = None
+    CLOUDINARY_URL: str | None = None
+    CLOUDINARY_FOLDER: str = "orthonova"
 
     SEED_ADMIN_EMAIL: str | None = None
     SEED_ADMIN_PASSWORD: str | None = None
     SEED_ADMIN_NAME: str = "Clinic Administrator"
+
+    @field_validator("MAX_UPLOAD_BYTES", mode="before")
+    @classmethod
+    def parse_optional_int(cls, v):
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        return v
 
     @field_validator("DATABASE_URL", "TEST_DATABASE_URL", mode="before")
     @classmethod
@@ -95,6 +112,14 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.active_env in {"production", "prod"}
+
+    @property
+    def effective_max_upload_bytes(self) -> int:
+        if self.MAX_UPLOAD_BYTES is not None and self.MAX_UPLOAD_BYTES > 0:
+            return int(self.MAX_UPLOAD_BYTES)
+        if self.STORAGE_BACKEND == "cloudinary":
+            return 10 * 1024 * 1024
+        return 25 * 1024 * 1024
 
     @property
     def ist_tz(self) -> ZoneInfo:

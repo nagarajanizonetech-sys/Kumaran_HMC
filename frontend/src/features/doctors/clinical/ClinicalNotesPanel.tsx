@@ -1160,7 +1160,7 @@ export function ClinicalNotesPanel({
       <Card>
         <SectionHeading
           title="Examination Findings"
-          subtitle="Build structured joint or spine findings step by step and add clinical notes."
+          subtitle="Build structured joint or spine findings step by step and add clinical Assessment."
         />
         {consultation.bodyRegionTemplate && (
           <div

@@ -29,7 +29,7 @@ import { PrintLetterhead, PrintPatientMeta, PrintVitalsPanel, PrintRxTable, Prin
 import { BmiBadge, BmiReadOnlyField } from '../../components/shared/BmiBadge';
 import { BMI_TOOLTIP_TEXT, formatBmiValue, resolveDisplayBmi } from '../../utils/bmi';
 
-const tabs = ['Past History', 'Clinical notes', 'Prescription', 'Documents', 'Follow-up'] as const;
+const tabs = ['Past History', 'Clinical Assessment', 'Prescription', 'Documents', 'Follow-up'] as const;
 type Tab = typeof tabs[number];
 const tabOptions = tabs.map((label) => ({ id: label, label }));
 const doctorNames: Record<Department, string> = { orthopaedics: 'Dr. M. John' };
@@ -665,7 +665,7 @@ function PatientConsultationWorkspace({ department, routePatientId }: { departme
               onMarkReviewed={handleMarkPastHistoryReviewed}
             />
           )}
-          {tab === 'Clinical notes' && (
+          {tab === 'Clinical Assessment' && (
             <ClinicalNotesPanel
               department={department}
               consultation={clinical}

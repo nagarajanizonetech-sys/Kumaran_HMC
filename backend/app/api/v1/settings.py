@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_roles
+from app.core.config import get_settings
 from app.core.db import get_db
 from app.models.auth import DepartmentModel, User
 from app.models.clinic import ClinicSetting, FeeSetting
@@ -22,6 +23,7 @@ from app.services.bmi import BMI_SCHEME_DEFINITIONS, DEFAULT_BMI_SCHEME
 
 router = APIRouter(prefix="/settings/fees", tags=["settings"])
 bmi_router = APIRouter(prefix="/settings/bmi-scheme", tags=["settings"])
+upload_limits_router = APIRouter(prefix="/settings/upload-limits", tags=["settings"])
 
 _BMI_SETTING_KEY = "bmi_scheme"
 _BMI_NOTICE = "Draft configuration; clinic doctor must confirm. Not medical advice."
@@ -154,3 +156,16 @@ async def update_bmi_scheme(
     )
     await db.commit()
     return _build_bmi_scheme_response(payload.scheme)
+
+
+@upload_limits_router.get("")
+async def read_upload_limits(
+    _user: User = Depends(require_roles("reception", "orthopaedics", "admin")),
+):
+    settings = get_settings()
+    max_bytes = settings.effective_max_upload_bytes
+    return {
+        "maxUploadBytes": max_bytes,
+        "maxUploadMb": round(max_bytes / (1024 * 1024), 2),
+        "storageBackend": settings.STORAGE_BACKEND,
+    }

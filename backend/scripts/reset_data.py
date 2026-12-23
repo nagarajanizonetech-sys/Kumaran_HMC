@@ -3,7 +3,6 @@ import asyncio
 import os
 import sys
 from decimal import Decimal
-from pathlib import Path
 
 from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -41,6 +40,7 @@ from app.models.extras import (
 from app.seed.ortho_exam_catalog import seed_ortho_exam_catalog
 from app.seed.past_history_catalog import seed_past_history_catalog
 from app.services.default_medicines import get_default_medicines
+from app.services.storage import get_storage_backend
 from scripts.seed import DEFAULT_CHARGES, DEFAULT_REGIONS
 
 DEFAULT_COUNTERS: dict[str, int] = {
@@ -68,6 +68,10 @@ async def reset_data() -> None:
     deleted_counts: dict[str, int] = {}
 
     async with AsyncSessionLocal() as db:
+        # Capture document storage keys before deleting rows
+        doc_records = list(
+            (await db.execute(select(Document.storage_key, Document.storage_backend, Document.storage_meta))).all()
+        )
         # 1. Delete transactional data in FK-safe order (keep users & departments)
         transactional_models = [
             ("refunds", Refund),
@@ -159,20 +163,30 @@ async def reset_data() -> None:
 
         await db.commit()
 
-    # 4. Delete uploaded files from local storage directory
-    upload_dir = Path(settings.UPLOAD_DIR).resolve()
+    # 4. Delete uploaded files through the StorageBackend interface
     deleted_files = 0
-    if upload_dir.exists() and upload_dir.is_dir():
-        for entry in upload_dir.iterdir():
-            if entry.is_file():
-                entry.unlink()
+    for key, backend_name, meta in doc_records:
+        backend = get_storage_backend(backend_name)
+        try:
+            await backend.delete(key, meta=meta)
+            deleted_files += 1
+        except Exception:
+            pass
+    active_backend = get_storage_backend()
+    deleted_files += await active_backend.delete_prefix("patients/")
+    if settings.STORAGE_BACKEND == "local":
+        for leftover_key in await active_backend.list_keys(""):
+            try:
+                await active_backend.delete(leftover_key)
                 deleted_files += 1
+            except Exception:
+                pass
 
     print("=== Database Reset Summary ===")
     print("Deleted transactional rows:")
     for tbl, cnt in deleted_counts.items():
         print(f"  - {tbl}: {cnt}")
-    print(f"Deleted uploaded files from {upload_dir}: {deleted_files}")
+    print(f"Deleted uploaded files from storage ({settings.STORAGE_BACKEND}): {deleted_files}")
     print("Preserved: users, departments")
     print("Restored reference data:")
     print(f"  - counters: {len(DEFAULT_COUNTERS)} reset to defaults")

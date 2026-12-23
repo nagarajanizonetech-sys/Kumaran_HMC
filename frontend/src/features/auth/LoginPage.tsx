@@ -246,7 +246,7 @@ export function LoginPage() {
               </div>
               <div className="on-login-highlight-item">
                 <Stethoscope size={15} />
-                <span>Clinical Notes &amp; Rx</span>
+                <span>Clinical Assessment &amp; Rx</span>
               </div>
               <div className="on-login-highlight-item">
                 <FileBarChart2 size={15} />

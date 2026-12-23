@@ -131,7 +131,7 @@ export function useFollowUpActions(options: UseFollowUpActionsOptions = {}) {
         title="Edit follow-up"
         subtitle={
           editingItem?.status === 'Completed'
-            ? 'Completed follow-ups can only update clinical notes.'
+            ? 'Completed follow-ups can only update clinical Assessment.'
             : 'Update the follow-up date, note, or status. Changing the date marks it Rescheduled.'
         }
         onClose={() => !submittingEdit && setEditingItem(null)}

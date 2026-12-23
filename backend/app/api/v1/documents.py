@@ -1,4 +1,5 @@
 import re
+import tempfile
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,6 +18,7 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,11 +33,13 @@ from app.models.extras import Document
 from app.schemas.common import CamelModel, PaginatedResponse
 from app.schemas.visits import PatientDocumentSchema, PendingInvestigationOut
 from app.services.audit import log_audit
-from app.services.storage import get_document_storage
+from app.services.storage import StorageError, build_patient_storage_key, get_storage_backend
 from app.services.time_utils import ist_day_bounds_utc, today_ist
 
 router = APIRouter(tags=["documents"])
 settings = get_settings()
+_CHUNK_SIZE = 1024 * 1024
+_SNIFF_HEAD_BYTES = 65536
 
 _ALLOWED_EXT_MIMES: dict[str, set[str]] = {
     ".jpg": {"image/jpeg"},
@@ -91,11 +95,17 @@ def _format_order_label(order: dict) -> str:
     return f"{name} ({part})" if part else name
 
 
-def _sniff_and_validate(filename: str, content: bytes) -> tuple[str, str]:
-    if len(content) == 0:
+def _sniff_and_validate_header(filename: str, head: bytes, total_size: int) -> tuple[str, str]:
+    if total_size == 0:
         raise AppError("Uploaded file is empty.", status.HTTP_422_UNPROCESSABLE_ENTITY, "EMPTY_FILE")
-    if len(content) > settings.MAX_UPLOAD_BYTES:
-        raise AppError("File exceeds maximum allowed size (25 MB).", status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "FILE_TOO_LARGE")
+    max_bytes = settings.effective_max_upload_bytes
+    if total_size > max_bytes:
+        max_mb = max(1, round(max_bytes / (1024 * 1024)))
+        raise AppError(
+            f"File exceeds maximum allowed size ({max_mb} MB).",
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            "FILE_TOO_LARGE",
+        )
 
     ext = Path(filename or "").suffix.lower()
     if ext not in _ALLOWED_EXT_MIMES:
@@ -105,15 +115,15 @@ def _sniff_and_validate(filename: str, content: bytes) -> tuple[str, str]:
             "UNSUPPORTED_FILE_TYPE",
         )
 
-    kind = filetype.guess(content)
+    kind = filetype.guess(head)
     sniffed_mime = kind.mime if kind else None
-    if sniffed_mime is None and ext == ".pdf" and content.lstrip().startswith(b"%PDF-"):
+    if sniffed_mime is None and ext == ".pdf" and head.lstrip().startswith(b"%PDF-"):
         sniffed_mime = "application/pdf"
     if sniffed_mime is None and ext == ".svg":
-        head = content[:2048].decode("utf-8", errors="ignore").lower()
-        if "<svg" in head:
+        head_text = head[:4096].decode("utf-8", errors="ignore").lower()
+        if "<svg" in head_text:
             sniffed_mime = "image/svg+xml"
-    if sniffed_mime is None and ext == ".ico" and content[:4] in (b"\x00\x00\x01\x00", b"\x00\x00\x02\x00"):
+    if sniffed_mime is None and ext == ".ico" and head[:4] in (b"\x00\x00\x01\x00", b"\x00\x00\x02\x00"):
         sniffed_mime = "image/x-icon"
 
     if sniffed_mime not in _ALLOWED_EXT_MIMES[ext]:
@@ -123,6 +133,10 @@ def _sniff_and_validate(filename: str, content: bytes) -> tuple[str, str]:
             "MIME_MISMATCH",
         )
     return ext, sniffed_mime
+
+
+def _sniff_and_validate(filename: str, content: bytes) -> tuple[str, str]:
+    return _sniff_and_validate_header(filename, content[:_SNIFF_HEAD_BYTES], len(content))
 
 
 def _check_doc_access(user: User, doc: Document, patient: Patient | None) -> None:
@@ -149,8 +163,16 @@ async def list_patient_documents(
     if user.role == "orthopaedics" and (user.department or user.role) not in patient.departments:
         raise AppError("Cannot access patient outside your department.", status.HTTP_403_FORBIDDEN, "FORBIDDEN")
 
-    stmt = select(Document).where(Document.patient_id == patient_id, Document.deleted_at.is_(None))
-    count_stmt = select(func.count(Document.id)).where(Document.patient_id == patient_id, Document.deleted_at.is_(None))
+    stmt = select(Document).where(
+        Document.patient_id == patient_id,
+        Document.deleted_at.is_(None),
+        Document.purged_at.is_(None),
+    )
+    count_stmt = select(func.count(Document.id)).where(
+        Document.patient_id == patient_id,
+        Document.deleted_at.is_(None),
+        Document.purged_at.is_(None),
+    )
     if user.role == "orthopaedics":
         dept = user.department or user.role
         stmt = stmt.where((Document.department == dept) | (Document.department.is_(None)))
@@ -340,18 +362,50 @@ async def upload_document(
     if user.role == "orthopaedics" and dept and dept != (user.department or user.role):
         raise AppError("Cannot upload document to another department.", status.HTTP_403_FORBIDDEN, "FORBIDDEN")
 
-    content = await file.read()
-    ext, sniffed_mime = _sniff_and_validate(file.filename or "upload", content)
+    max_bytes = settings.effective_max_upload_bytes
+    max_mb = max(1, round(max_bytes / (1024 * 1024)))
+    spooled = tempfile.SpooledTemporaryFile(max_size=2 * 1024 * 1024, mode="w+b")
+    total_size = 0
+    head = bytearray()
+    storage = get_storage_backend()
+    storage_key = build_patient_storage_key(patient.id)
+    storage_meta: dict | None = None
 
-    storage = get_document_storage()
     try:
-        storage_key = await storage.save(content, ext)
-    except OSError as exc:
-        raise AppError(
-            f"Could not write document to storage: {exc}",
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            "STORAGE_WRITE_FAILED",
-        )
+        while True:
+            chunk = await file.read(_CHUNK_SIZE)
+            if not chunk:
+                break
+            total_size += len(chunk)
+            if total_size > max_bytes:
+                raise AppError(
+                    f"File exceeds maximum allowed size ({max_mb} MB).",
+                    status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    "FILE_TOO_LARGE",
+                )
+            if len(head) < _SNIFF_HEAD_BYTES:
+                need = _SNIFF_HEAD_BYTES - len(head)
+                head.extend(chunk[:need])
+            spooled.write(chunk)
+
+        ext, sniffed_mime = _sniff_and_validate_header(file.filename or "upload", bytes(head), total_size)
+        spooled.seek(0)
+        try:
+            storage_meta = await storage.put(storage_key, spooled, sniffed_mime, total_size)
+        except StorageError as exc:
+            raise AppError(
+                str(exc) or "Document storage is temporarily unavailable.",
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "STORAGE_UNAVAILABLE",
+            )
+        except OSError as exc:
+            raise AppError(
+                f"Could not write document to storage: {exc}",
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "STORAGE_UNAVAILABLE",
+            )
+    finally:
+        spooled.close()
 
     resolved_category = (category.strip() if category and category.strip() else None) or (
         _default_category_for_modality(matched_order_modality) if clean_order_id else "Other"
@@ -368,9 +422,11 @@ async def upload_document(
         department=dept,
         name=display_name[:255],
         mime_type=sniffed_mime,
-        size=len(content),
+        size=total_size,
         category=resolved_category,
         storage_key=storage_key,
+        storage_backend=settings.STORAGE_BACKEND,
+        storage_meta=storage_meta,
         uploaded_by=user.id,
     )
     db.add(doc)
@@ -397,12 +453,16 @@ async def upload_document(
                 "category": doc.category,
                 "mimeType": doc.mime_type,
                 "size": doc.size,
+                "storageBackend": doc.storage_backend,
             },
         )
         await db.commit()
     except Exception:
         await db.rollback()
-        await storage.delete(storage_key)
+        try:
+            await storage.delete(storage_key, meta=storage_meta)
+        except Exception:
+            pass
         raise
     await db.refresh(doc)
     await ws_manager.broadcast("document.uploaded", {"id": doc.id, "patientId": patient.id, "visitId": resolved_visit_id})
@@ -419,6 +479,33 @@ async def upload_document(
     return _serialize_doc(doc, unskipped_order=unskipped_order)
 
 
+def _parse_byte_range(range_header: str | None, total_len: int | None) -> tuple[int, int] | None:
+    if not range_header or not range_header.startswith("bytes="):
+        return None
+    if total_len is None or total_len <= 0:
+        return None
+    spec = range_header[6:].split(",")[0].strip()
+    start_s, _, end_s = spec.partition("-")
+    try:
+        if not start_s:
+            suffix_len = int(end_s)
+            if suffix_len <= 0:
+                return None
+            start = max(0, total_len - suffix_len)
+            end = total_len - 1
+        else:
+            start = int(start_s)
+            end = int(end_s) if end_s else total_len - 1
+    except ValueError:
+        return None
+    if start < 0 or start >= total_len:
+        return None
+    end = min(end, total_len - 1)
+    if start > end:
+        return None
+    return start, end
+
+
 async def _serve_document(
     document_id: str,
     request: Request,
@@ -427,18 +514,35 @@ async def _serve_document(
     user: User,
     db: AsyncSession,
 ) -> Response:
-    doc = await db.scalar(select(Document).where(Document.id == document_id, Document.deleted_at.is_(None)))
+    doc = await db.scalar(
+        select(Document).where(
+            Document.id == document_id,
+            Document.deleted_at.is_(None),
+            Document.purged_at.is_(None),
+        )
+    )
     if doc is None:
         raise AppError("Document not found.", status.HTTP_404_NOT_FOUND, "NOT_FOUND")
 
     patient = await db.scalar(select(Patient).where(Patient.id == doc.patient_id))
     _check_doc_access(user, doc, patient)
 
-    storage = get_document_storage()
+    byte_range = _parse_byte_range(range_header, doc.size)
+    storage = get_storage_backend(doc.storage_backend)
     try:
-        data = await storage.read(doc.storage_key)
+        stream_iter, content_len, total_len = await storage.open(
+            doc.storage_key,
+            byte_range=byte_range,
+            meta=doc.storage_meta,
+        )
     except FileNotFoundError:
         raise AppError("Document file missing from storage.", status.HTTP_404_NOT_FOUND, "NOT_FOUND")
+    except StorageError as exc:
+        raise AppError(
+            str(exc) or "Document storage is temporarily unavailable.",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "STORAGE_UNAVAILABLE",
+        )
 
     await log_audit(
         db,
@@ -463,27 +567,26 @@ async def _serve_document(
     if is_svg:
         base_headers["Content-Security-Policy"] = "sandbox"
 
-    total_len = len(data)
-    if range_header and range_header.startswith("bytes="):
-        spec = range_header[6:].split(",")[0].strip()
-        start_s, _, end_s = spec.partition("-")
-        start = int(start_s) if start_s else 0
-        end = int(end_s) if end_s else total_len - 1
-        end = min(end, total_len - 1)
-        if start <= end < total_len:
-            chunk = data[start : end + 1]
-            headers = {
-                **base_headers,
-                "Content-Range": f"bytes {start}-{end}/{total_len}",
-                "Content-Length": str(len(chunk)),
-            }
-            return Response(content=chunk, status_code=status.HTTP_206_PARTIAL_CONTENT, media_type=doc.mime_type, headers=headers)
+    eff_total = total_len if total_len is not None else doc.size
+    if byte_range is not None:
+        start, end = byte_range
+        headers = {
+            **base_headers,
+            "Content-Range": f"bytes {start}-{end}/{eff_total}",
+            "Content-Length": str(content_len),
+        }
+        return StreamingResponse(
+            stream_iter,
+            status_code=status.HTTP_206_PARTIAL_CONTENT,
+            media_type=doc.mime_type,
+            headers=headers,
+        )
 
-    return Response(
-        content=data,
+    return StreamingResponse(
+        stream_iter,
         status_code=status.HTTP_200_OK,
         media_type=doc.mime_type,
-        headers={**base_headers, "Content-Length": str(total_len)},
+        headers={**base_headers, "Content-Length": str(content_len)},
     )
 
 
@@ -518,7 +621,13 @@ async def rename_document(
     user: User = Depends(require_roles("reception", "orthopaedics", "admin")),
     db: AsyncSession = Depends(get_db),
 ):
-    doc = await db.scalar(select(Document).where(Document.id == document_id, Document.deleted_at.is_(None)))
+    doc = await db.scalar(
+        select(Document).where(
+            Document.id == document_id,
+            Document.deleted_at.is_(None),
+            Document.purged_at.is_(None),
+        )
+    )
     if doc is None:
         raise AppError("Document not found.", status.HTTP_404_NOT_FOUND, "NOT_FOUND")
     patient = await db.scalar(select(Patient).where(Patient.id == doc.patient_id))
@@ -550,7 +659,13 @@ async def delete_document(
     user: User = Depends(require_roles("reception", "orthopaedics", "admin")),
     db: AsyncSession = Depends(get_db),
 ):
-    doc = await db.scalar(select(Document).where(Document.id == document_id, Document.deleted_at.is_(None)))
+    doc = await db.scalar(
+        select(Document).where(
+            Document.id == document_id,
+            Document.deleted_at.is_(None),
+            Document.purged_at.is_(None),
+        )
+    )
     if doc is None:
         raise AppError("Document not found.", status.HTTP_404_NOT_FOUND, "NOT_FOUND")
     patient = await db.scalar(select(Patient).where(Patient.id == doc.patient_id))

@@ -18,7 +18,7 @@ Orthopaedic outpatient clinical and reception management system with a React + T
 ## Key Portals & Capabilities
 
 - **Reception Portal (`/reception/*`):** Dashboard, Queue Management (New/Existing patients, Area field, Vitals with auto-calculated BMI), Patient Directory, Billing & Invoices (charges, payments, voiding, refunds, receipts), Follow-ups (with WhatsApp links), Activity History, Reports, Notifications, and Fee Settings.
-- **Orthopaedics Doctor Portal (`/ortho/*`):** Dashboard, Today's Consultation Queue, Clinical Workspace (Past History review + summary strip, Clinical Notes with Guided Examination builder & rule-based Investigation suggestions, Prescription with Medicines catalog & drug allergy helper, Documents linked to requested investigations + camera/scanner capture & page editor, Follow-ups with edit/delete), Medicines Catalog, Charges Reference, Visit History, Activity History, and Reports.
+- **Orthopaedics Doctor Portal (`/ortho/*`):** Dashboard, Today's Consultation Queue, Clinical Workspace (Past History review + summary strip, Clinical Assessment with Guided Examination builder & rule-based Investigation suggestions, Prescription with Medicines catalog & drug allergy helper, Documents linked to requested investigations + camera/scanner capture & page editor, Follow-ups with edit/delete), Medicines Catalog, Charges Reference, Visit History, Activity History, and Reports.
 - **Backend Security & Audit:** Argon2 password hashing, rotating refresh tokens (`HttpOnly` cookie + token rotation), forced initial password change, role-scoped append-only `audit_logs`, private document streaming (local disk or private S3-compatible bucket), and WebSocket live updates.
 
 ---

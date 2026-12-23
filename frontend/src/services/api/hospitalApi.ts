@@ -1,5 +1,5 @@
 import type { Appointment, BmiSchemeConfig, ChargeItem, Consultation, Department, ExaminationTree, ExamFinding, FollowUp, InvestigationCatalogItem, InvestigationSuggestion, Invoice, MedicineCatalogInput, MedicineCatalogItem, NewAppointmentInput, NewFollowUpInput, PastHistoryCatalogResponse, PastHistoryData, PastHistoryRevision, Patient, PatientDocument, PatientDraft, PatientPastHistoryResponse, Payment, PendingInvestigationItem, QueueEntry } from '../../types/domain';
-import type { AppointmentSearchParams, AuditLogDetail, AuditLogItem, AuditLogSearchParams, CreateAppointmentRequest, CreateFollowUpRequest, CreatePatientRequest, CreateQueueRequest, CreateVisitChargeRequest, DocumentSearchParams, FollowUpSearchParams, InvoiceSearchParams, NotificationStateResponse, PaginatedResponse, PatientAreaCount, PatientSearchParams, QueueSearchParams, RecordPaymentRequest, ReportSummary, ReportSummaryRequest, SaveConsultationRequest, UpdateFollowUpRequest, UpdatePatientRequest, UpdateQueueRequest } from './contracts';
+import type { AppointmentSearchParams, AuditLogDetail, AuditLogItem, AuditLogSearchParams, CreateAppointmentRequest, CreateFollowUpRequest, CreatePatientRequest, CreateQueueRequest, CreateVisitChargeRequest, DocumentSearchParams, FollowUpSearchParams, InvoiceSearchParams, NotificationStateResponse, PaginatedResponse, PatientAreaCount, PatientSearchParams, QueueSearchParams, RecordPaymentRequest, ReportSummary, ReportSummaryRequest, SaveConsultationRequest, UpdateFollowUpRequest, UpdatePatientRequest, UpdateQueueRequest, UploadLimitsConfig } from './contracts';
 import type { HospitalRepository } from '../repositories/types';
 import { requestJson } from './httpClient';
 import { stripDerivedVitals } from '../../utils/bmi';
@@ -40,6 +40,7 @@ export interface ApiRepository extends HospitalRepository {
   reviewVisitPastHistory(visitId: string): Promise<Consultation>;
   getPastHistoryCatalog(): Promise<PastHistoryCatalogResponse>;
   getBmiScheme(): Promise<BmiSchemeConfig>;
+  getUploadLimits(): Promise<UploadLimitsConfig>;
 }
 
 export const hospitalApi: ApiRepository = {
@@ -204,5 +205,8 @@ export const hospitalApi: ApiRepository = {
   },
   getBmiScheme() {
     return requestJson<BmiSchemeConfig>('/settings/bmi-scheme');
+  },
+  getUploadLimits() {
+    return requestJson<UploadLimitsConfig>('/settings/upload-limits');
   },
 };
