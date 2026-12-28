@@ -361,8 +361,36 @@ async def prepare_startup(
     return {"migrations": mig_res, "seed": seed_res}
 
 
+def is_render_env() -> bool:
+    return bool(os.getenv("RENDER", "").strip())
+
+
+def resolve_port(active_settings: Settings) -> str:
+    raw_port = os.getenv("PORT")
+    if raw_port is not None and raw_port.strip() != "":
+        candidate = raw_port.strip()
+    else:
+        candidate = str(active_settings.PORT or 8000).strip()
+    try:
+        port_num = int(candidate)
+    except ValueError as exc:
+        raise ValueError(f"Invalid PORT value {candidate!r}: must be an integer between 1 and 65535.") from exc
+    if not (1 <= port_num <= 65535):
+        raise ValueError(f"Invalid PORT value {port_num}: must be between 1 and 65535.")
+    return str(port_num)
+
+
+def should_enable_reload(active_settings: Settings) -> bool:
+    if is_render_env():
+        return False
+    if active_settings.active_env != "development":
+        return False
+    return bool(active_settings.LOCAL_DEV or active_settings.RELOAD)
+
+
 def build_uvicorn_command(active_settings: Settings) -> list[str]:
-    port = str(os.getenv("PORT") or active_settings.PORT or 8000).strip()
+    port = resolve_port(active_settings)
+    reload_enabled = should_enable_reload(active_settings)
     cmd = [
         sys.executable,
         "-m",
@@ -373,13 +401,21 @@ def build_uvicorn_command(active_settings: Settings) -> list[str]:
         "--port",
         port,
     ]
-    if active_settings.active_env == "development":
+    if reload_enabled:
         cmd.append("--reload")
+    else:
+        cmd.extend(["--workers", "1"])
     return cmd
 
 
-def _exec_server(cmd: list[str]) -> int:
-    logger.info("step=start_server cmd='%s'", " ".join(cmd[1:]))
+def _exec_server(cmd: list[str], *, env_name: str, port: str, reload_enabled: bool) -> int:
+    logger.info(
+        "step=start_server env=%s host=0.0.0.0 port=%s workers=1 reload=%s cmd='%s'",
+        env_name,
+        port,
+        str(reload_enabled).lower(),
+        " ".join(cmd[1:]),
+    )
     if os.name == "nt":
         return subprocess.call(cmd, cwd=str(BACKEND_ROOT))
     os.execvp(cmd[0], cmd)
@@ -399,8 +435,10 @@ def main() -> int:
 
     elapsed_ms = (time.perf_counter() - total_started) * 1000.0
     logger.info("step=preflight status=ready elapsed_ms=%.1f", elapsed_ms)
+    port = resolve_port(active_settings)
+    reload_enabled = should_enable_reload(active_settings)
     cmd = build_uvicorn_command(active_settings)
-    return _exec_server(cmd)
+    return _exec_server(cmd, env_name=active_settings.active_env, port=port, reload_enabled=reload_enabled)
 
 
 if __name__ == "__main__":

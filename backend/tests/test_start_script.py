@@ -76,12 +76,73 @@ def test_validate_required_env_and_uvicorn_command(monkeypatch):
         assert "S3_BUCKET" in msg
         assert "prod-secret-value-at-least-32-chars-long" not in msg
 
-    # Reload flag only in development
-    dev_cmd = start_script.build_uvicorn_command(Settings(ENVIRONMENT="development", APP_ENV="development", PORT=8000))
-    assert "--reload" in dev_cmd
-    prod_cmd = start_script.build_uvicorn_command(Settings(ENVIRONMENT="production", APP_ENV="production", PORT=9000))
+    # Reload flag only in development AND when explicitly opted in (and never on Render)
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.delenv("PORT", raising=False)
+
+    dev_no_reload = start_script.build_uvicorn_command(
+        Settings(ENVIRONMENT="development", APP_ENV="development", PORT=8000, LOCAL_DEV=False, RELOAD=False)
+    )
+    assert "--reload" not in dev_no_reload
+    assert "--workers" in dev_no_reload and "1" in dev_no_reload
+    assert "--port" in dev_no_reload and dev_no_reload[dev_no_reload.index("--port") + 1] == "8000"
+
+    dev_reload_cmd = start_script.build_uvicorn_command(
+        Settings(ENVIRONMENT="development", APP_ENV="development", PORT=8000, RELOAD=True)
+    )
+    assert "--reload" in dev_reload_cmd
+
+    dev_local_dev_cmd = start_script.build_uvicorn_command(
+        Settings(ENVIRONMENT="development", APP_ENV="development", PORT=8000, LOCAL_DEV=True)
+    )
+    assert "--reload" in dev_local_dev_cmd
+
+    prod_cmd = start_script.build_uvicorn_command(
+        Settings(ENVIRONMENT="production", APP_ENV="production", PORT=9000, RELOAD=True, LOCAL_DEV=True)
+    )
     assert "--reload" not in prod_cmd
-    assert "9000" in prod_cmd
+    assert prod_cmd[prod_cmd.index("--port") + 1] == "9000"
+    assert prod_cmd[prod_cmd.index("--workers") + 1] == "1"
+
+
+def test_port_resolution_and_render_env_rules(monkeypatch):
+    # PORT unset -> falls back to 8000
+    monkeypatch.delenv("PORT", raising=False)
+    monkeypatch.delenv("RENDER", raising=False)
+    s_default = Settings(ENVIRONMENT="production", PORT=8000)
+    assert start_script.resolve_port(s_default) == "8000"
+
+    # PORT set -> overrides default
+    monkeypatch.setenv("PORT", "10000")
+    cmd = start_script.build_uvicorn_command(Settings(ENVIRONMENT="production", PORT=8000))
+    assert cmd[cmd.index("--host") + 1] == "0.0.0.0"
+    assert cmd[cmd.index("--port") + 1] == "10000"
+    assert "--reload" not in cmd
+    assert cmd[cmd.index("--workers") + 1] == "1"
+
+    # Invalid PORT fails loudly
+    monkeypatch.setenv("PORT", "not-a-port")
+    with pytest.raises(ValueError, match="PORT"):
+        start_script.resolve_port(s_default)
+    monkeypatch.setenv("PORT", "70000")
+    with pytest.raises(ValueError, match="PORT"):
+        start_script.resolve_port(s_default)
+
+    # RENDER env var forces active_env=production when ENVIRONMENT is unset and blocks --reload even if LOCAL_DEV/RELOAD=true
+    monkeypatch.setenv("PORT", "10000")
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    render_settings = Settings(ENVIRONMENT=None, APP_ENV="development", LOCAL_DEV=True, RELOAD=True)
+    assert render_settings.active_env == "production"
+    assert render_settings.is_production is True
+    assert start_script.should_enable_reload(render_settings) is False
+    render_cmd = start_script.build_uvicorn_command(render_settings)
+    assert "--reload" not in render_cmd
+    assert render_cmd[render_cmd.index("--port") + 1] == "10000"
+
+    # Even if ENVIRONMENT=development is explicitly set alongside RENDER=true, --reload is still disabled
+    render_dev_override = Settings(ENVIRONMENT="development", APP_ENV="development", LOCAL_DEV=True, RELOAD=True)
+    assert start_script.should_enable_reload(render_dev_override) is False
 
 
 @pytest.mark.asyncio

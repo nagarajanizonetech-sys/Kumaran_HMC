@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -86,6 +87,8 @@ class Settings(BaseSettings):
     AUTO_SEED: bool = False
     AUTO_SEED_ON_STARTUP: bool = True
     AUTO_SEED_MODE: Literal["production", "demo"] = "production"
+    LOCAL_DEV: bool = False
+    RELOAD: bool = False
 
     SEED_ADMIN_EMAIL: str | None = None
     SEED_ADMIN_PASSWORD: str | None = None
@@ -112,7 +115,12 @@ class Settings(BaseSettings):
 
     @property
     def active_env(self) -> str:
-        return (self.ENVIRONMENT or self.APP_ENV or "development").strip().lower()
+        raw = (self.ENVIRONMENT or "").strip().lower()
+        if raw:
+            return raw
+        if os.getenv("RENDER", "").strip():
+            return "production"
+        return (self.APP_ENV or "development").strip().lower()
 
     @property
     def is_production(self) -> bool:
